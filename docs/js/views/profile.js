@@ -1,10 +1,10 @@
 // Employee profile: official score history, Nine Box movement and all visible assessments.
-import { t } from "../i18n.js";
-import { get } from "../api.js";
-import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf } from "../ui.js";
-import { growthPanel } from "./happiness.js";
-import { orgPanel } from "./org.js";
-import { lineChart } from "../charts.js";
+import { t } from "../i18n.js?v=d842dc8688a3";
+import { get } from "../api.js?v=d842dc8688a3";
+import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf } from "../ui.js?v=d842dc8688a3";
+import { growthPanel } from "./happiness.js?v=d842dc8688a3";
+import { orgPanel } from "./org.js?v=d842dc8688a3";
+import { lineChart } from "../charts.js?v=d842dc8688a3";
 
 export async function renderProfile(main, [id], ctx) {
   const [e, list, ts] = await Promise.all([get("/api/employees/" + id), get("/api/assessments?employee_id=" + id),

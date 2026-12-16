@@ -47,11 +47,22 @@ class Layers(unittest.TestCase):
     def test_default_seed_has_only_org_chart_people(self):
         con = db.connect(":memory:")
         db.init_schema(con)
-        seed.run(con)
+        seed.run(con, demo_staff=False)
         names = {r["full_name"] for r in db.rows(con, "SELECT full_name FROM employees")}
         chart = {p["name"] for p in orgchart.load_file()["people"]}
         self.assertEqual(names, chart)
         self.assertEqual(db.one(con, "SELECT COUNT(*) AS n FROM assessments")["n"], 0)
+
+    def test_demo_names_are_tagged(self):
+        con = db.connect(":memory:")
+        db.init_schema(con)
+        seed.run(con)
+        chart = {p["name"] for p in orgchart.load_file()["people"]}
+        others = [r["full_name"] for r in db.rows(con, "SELECT full_name FROM employees") if r["full_name"] not in chart]
+        self.assertTrue(others and all(n.endswith(" (Demo)") for n in others))
+        real = db.one(con, """SELECT COUNT(*) AS n FROM assessments a JOIN employees e ON e.id = a.employee_id
+                              WHERE e.employee_no LIKE 'OMI%'""")["n"]
+        self.assertEqual(real, 0)
 
 
 if __name__ == "__main__":

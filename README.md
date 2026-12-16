@@ -11,10 +11,10 @@ Needs only Python 3.9+ (no packages, no build step).
 python3 server/app.py --port 8860 --db data/omi.db --seed
 ```
 
-Open http://127.0.0.1:8860. `--seed` loads the real organisation into an empty database: the 22 people
-in *OMI Group Org Chart 020226.pdf*, OMI HQ plus OMI 380, OMI Chatswood, OMI Chadstone and OMI Canberra (Australia),
-and the current review cycle. **No fictional names and no ratings**: dashboards fill up as real assessments are
-submitted. (`seed.run(con, demo_staff=True)` adds fictional outlet teams with generated ratings; tests only.) Sign-in is a **demo account
+Open http://127.0.0.1:8860. `--seed` loads the real organisation from the org chart (OMI HQ plus OMI 380,
+OMI Chatswood, OMI Chadstone and OMI Canberra) **plus sample outlet teams**: fictional staff, every name tagged
+"(Demo)", with 2 years of sample quarterly assessments. Real people never get sample ratings.
+For go-live use `seed.run(con, demo_staff=False)`: the real organisation only, no ratings. Sign-in is a **demo account
 picker**. Replace `/api/demo-users` + `/api/login` with company SSO before real use.
 
 Tests: `python3 -m unittest discover -s tests`

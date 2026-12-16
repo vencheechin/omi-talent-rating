@@ -1,8 +1,8 @@
 // Personal Happiness Dashboard (Section 3.0 data). Separate from talent dashboards.
-import { t } from "../i18n.js";
-import { get } from "../api.js";
-import { esc, fmt, options, cycleLabel } from "../ui.js";
-import { lineChart, heat, heatLegend } from "../charts.js";
+import { t } from "../i18n.js?v=d842dc8688a3";
+import { get } from "../api.js?v=d842dc8688a3";
+import { esc, fmt, options, cycleLabel } from "../ui.js?v=d842dc8688a3";
+import { lineChart, heat, heatLegend } from "../charts.js?v=d842dc8688a3";
 
 const TABS = ["heatmap", "trend", "interest", "mastery"];
 const st = { cycle: null, by: "department", grain: "Q", f: { outlet_id: "", department_id: "", position_code: "", country_code: "" } };

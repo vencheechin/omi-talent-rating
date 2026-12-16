@@ -1,8 +1,8 @@
 // The five HQ dashboards. Data is already scoped to the viewer by the API.
-import { t } from "../i18n.js";
-import { get, post, del } from "../api.js";
-import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js";
-import { lineChart, stackedBars, heat, heatLegend } from "../charts.js";
+import { t } from "../i18n.js?v=d842dc8688a3";
+import { get, post, del } from "../api.js?v=d842dc8688a3";
+import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js?v=d842dc8688a3";
+import { lineChart, stackedBars, heat, heatLegend } from "../charts.js?v=d842dc8688a3";
 
 const TABS = ["distribution", "culture", "pipeline", "risk", "trend"];
 const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores" };

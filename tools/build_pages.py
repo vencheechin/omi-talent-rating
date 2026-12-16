@@ -35,8 +35,30 @@ for ext in ("-shm", "-wal"):
     if os.path.exists(db + ext):
         os.remove(db + ext)
 
+h = hashlib.sha256()
 with open(db, "rb") as f:
-    digest = hashlib.sha256(f.read() + json.dumps(bundle, sort_keys=True).encode()).hexdigest()[:12]
+    h.update(f.read())
+h.update(json.dumps(bundle, sort_keys=True).encode())
+for d, _dirs, files in sorted(os.walk(os.path.join(ROOT, "web"))):
+    for name in sorted(files):
+        with open(os.path.join(d, name), "rb") as f:
+            h.update(f.read())
+with open(os.path.join(ROOT, "tools", "backend.js"), "rb") as f:
+    h.update(f.read())
+digest = h.hexdigest()[:12]
+
+# Cache busting: GitHub Pages lets browsers cache files for 10 minutes, so every script and stylesheet
+# URL carries the build version. A new build is then always loaded as a whole (no old/new mix).
+import re
+for d, _dirs, files in os.walk(os.path.join(OUT, "js")):
+    for name in files:
+        if name.endswith(".js"):
+            p = os.path.join(d, name)
+            with open(p, encoding="utf-8") as f:
+                src = f.read()
+            src = re.sub(r'(from\s+"\.{1,2}/[^"?]+\.js)"', r'\1?v=%s"' % digest, src)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(src)
 with open(os.path.join(OUT, "bundle.json"), "w", encoding="utf-8") as f:
     json.dump({"version": digest, "files": bundle}, f, ensure_ascii=False)
 shutil.copy(os.path.join(ROOT, "tools", "backend.js"), os.path.join(OUT, "backend.js"))
@@ -44,7 +66,9 @@ shutil.copy(os.path.join(ROOT, "tools", "backend.js"), os.path.join(OUT, "backen
 idx = os.path.join(OUT, "index.html")
 with open(idx, encoding="utf-8") as f:
     html = f.read()
-html = html.replace('<script type="module"', '<script src="backend.js"></script>\n  <script type="module"', 1)
+html = html.replace('<script type="module"', '<script src="backend.js?v=%s"></script>\n  <script type="module"' % digest, 1)
+html = html.replace('href="css/app.css"', 'href="css/app.css?v=%s"' % digest, 1)
+html = html.replace('src="js/app.js"', 'src="js/app.js?v=%s"' % digest, 1)
 html = html.replace('<p class="boot">OMI</p>', '<p class="boot">OMI<small>Loading… 加载中…</small></p>', 1)
 with open(idx, "w", encoding="utf-8") as f:
     f.write(html)

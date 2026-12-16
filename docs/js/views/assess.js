@@ -1,8 +1,8 @@
 // Assessment Setup + questionnaire. All inputs are dropdowns except two 200-char text fields.
-import { t } from "../i18n.js";
-import { get, post } from "../api.js";
-import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js";
-import { scoreTiles, gateAndRisk } from "./assessments.js";
+import { t } from "../i18n.js?v=d842dc8688a3";
+import { get, post } from "../api.js?v=d842dc8688a3";
+import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js?v=d842dc8688a3";
+import { scoreTiles, gateAndRisk } from "./assessments.js?v=d842dc8688a3";
 
 let state = null;
 let employees = null;

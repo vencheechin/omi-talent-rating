@@ -24,7 +24,7 @@
   }
 
   async function boot() {
-    const [_, bundle] = await Promise.all([loadScript(PYODIDE + "pyodide.js"), fetch("bundle.json").then((r) => r.json())]);
+    const [_, bundle] = await Promise.all([loadScript(PYODIDE + "pyodide.js"), fetch("bundle.json", { cache: "no-store" }).then((r) => r.json())]);
     version = bundle.version;
     py = await loadPyodide({ indexURL: PYODIDE });
     await py.loadPackage("sqlite3");
@@ -35,7 +35,7 @@
     if (location.search.includes("reset")) { await idbPut("db", null); history.replaceState(null, "", location.pathname + location.hash); }
     const saved = await idbGet("db");
     let bytes = saved && saved.version === version ? saved.bytes : null;
-    if (!bytes) bytes = new Uint8Array(await (await fetch("omi.db")).arrayBuffer());
+    if (!bytes) bytes = new Uint8Array(await (await fetch("omi.db?v=" + version)).arrayBuffer());
     FS.writeFile(DB_PATH, bytes);
 
     py.runPython(`

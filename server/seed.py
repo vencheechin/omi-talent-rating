@@ -1,10 +1,10 @@
 """Seed data. Run automatically by `app.py --seed` on an empty database.
 
-Default: ONLY the real organisation from the org chart (OMI Group Org Chart 020226.pdf) and the four
-outlets. No fictional names and no generated ratings: assessments come from real use.
+The real organisation comes from the org chart (org/org_chart.json). Real people NEVER get generated ratings.
 
-demo_staff=True (tests / local experiments only) adds fictional outlet teams with two years of
-generated quarterly assessments, so dashboards and analytics can be exercised."""
+demo_staff=True (default, the public demo) adds fictional outlet teams, every name tagged "(Demo)", with
+two years of generated quarterly assessments so dashboards and analytics have something to show.
+demo_staff=False gives only the real organisation with no ratings (for go-live)."""
 import random
 
 import analytics
@@ -36,7 +36,7 @@ DEV_EXAMPLES = ["Needs to give feedback earlier instead of waiting for issues to
                 "Can improve follow-through on agreed actions."]
 
 
-def run(con, rng_seed=7, demo_staff=False):
+def run(con, rng_seed=7, demo_staff=True):
     rng = random.Random(rng_seed)
     used = set()
 
@@ -89,7 +89,7 @@ def run(con, rng_seed=7, demo_staff=False):
         counter[0] += 1
         eid = con.execute("""INSERT INTO employees(employee_no, full_name, outlet_id, department_id, position_code,
                              manager_id, hire_date) VALUES (?,?,?,?,?,?,?)""",
-                          ("D%04d" % counter[0], full_name or name(), outlet[outlet_code], dept[dept_code], pos, manager,
+                          ("D%04d" % counter[0], full_name or name() + " (Demo)", outlet[outlet_code], dept[dept_code], pos, manager,
                            "%d-%02d-01" % (rng.randint(2015, 2024), rng.randint(1, 12)))).lastrowid
         uid = con.execute("INSERT INTO users(employee_id, role) VALUES (?,?)", (eid, role)).lastrowid
         people.append({"id": eid, "uid": uid, "pos": pos, "manager": manager, "traits": traits(archetype),

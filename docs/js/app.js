@@ -1,17 +1,17 @@
 // App shell: router, top bar, language switcher, session.
-import * as i18n from "./i18n.js";
-import { t } from "./i18n.js";
-import { get, post, put, setToken, hasToken } from "./api.js";
-import { esc, errMsg } from "./ui.js";
-import { renderLogin } from "./views/login.js";
-import { renderList, renderReport } from "./views/assessments.js";
-import { renderForm } from "./views/assess.js";
-import { renderDashboard } from "./views/dashboards.js";
-import { renderProfile } from "./views/profile.js";
-import { renderThreeSixty } from "./views/threesixty.js";
-import { renderHappiness } from "./views/happiness.js";
-import { renderOrg } from "./views/org.js";
-import { renderSettings } from "./views/settings.js";
+import * as i18n from "./i18n.js?v=d842dc8688a3";
+import { t } from "./i18n.js?v=d842dc8688a3";
+import { get, post, put, setToken, hasToken } from "./api.js?v=d842dc8688a3";
+import { esc, errMsg } from "./ui.js?v=d842dc8688a3";
+import { renderLogin } from "./views/login.js?v=d842dc8688a3";
+import { renderList, renderReport } from "./views/assessments.js?v=d842dc8688a3";
+import { renderForm } from "./views/assess.js?v=d842dc8688a3";
+import { renderDashboard } from "./views/dashboards.js?v=d842dc8688a3";
+import { renderProfile } from "./views/profile.js?v=d842dc8688a3";
+import { renderThreeSixty } from "./views/threesixty.js?v=d842dc8688a3";
+import { renderHappiness } from "./views/happiness.js?v=d842dc8688a3";
+import { renderOrg } from "./views/org.js?v=d842dc8688a3";
+import { renderSettings } from "./views/settings.js?v=d842dc8688a3";
 
 const ctx = { me: null, meta: null };
 const root = document.getElementById("app");
