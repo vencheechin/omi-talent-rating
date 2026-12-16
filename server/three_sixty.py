@@ -85,8 +85,46 @@ def alignment(items):
     return {"score": score, "band": band, "items": len(gaps), "mean_abs_gap": round(mag, 2)}
 
 
+# CONFIRM: pairwise alignment pairs (Amendment 4) and bands. Alignment % = 100 - 25 x mean absolute
+# gap over every question both groups rated (a full 4-point gap = 0 %). High >= 85, Medium >= 70, else Low.
+PAIRS = [("SELF", "MANAGER"), ("SELF", "PEER"), ("SELF", "DIRECT_REPORT"),
+         ("MANAGER", "PEER"), ("MANAGER", "DIRECT_REPORT")]
+
+
+def pairwise(questions):
+    out = []
+    for a, b in PAIRS:
+        gaps = [abs(q["groups"][a]["avg"] - q["groups"][b]["avg"]) for q in questions
+                if q["groups"][a]["avg"] is not None and q["groups"][b]["avg"] is not None]
+        if not gaps:
+            out.append({"a": a, "b": b, "score": None, "band": None, "items": 0, "mean_abs_gap": None})
+            continue
+        mag = sum(gaps) / len(gaps)
+        score = max(0, round(100 * (1 - mag / 4)))
+        band = "HIGH" if score >= ALIGNMENT_HIGH else "MODERATE" if score >= ALIGNMENT_MODERATE else "LOW"
+        out.append({"a": a, "b": b, "score": score, "band": band, "items": len(gaps), "mean_abs_gap": round(mag, 2)})
+    return out
+
+
+def group_gaps(item):
+    """Amendment 3: Self minus each other group. A gap >= GAP_THRESHOLD flags a Potential Blind Spot
+    (sees self higher); <= -GAP_THRESHOLD a Hidden Strength (others see more)."""
+    s = item["groups"]["SELF"]["avg"]
+    gaps, blind, hidden = {}, [], []
+    for g in OTHER_GROUPS:
+        v = item["groups"][g]["avg"]
+        if s is None or v is None:
+            continue
+        gaps[g] = round(s - v, 2)
+        if gaps[g] >= GAP_THRESHOLD:
+            blind.append(g)
+        elif gaps[g] <= -GAP_THRESHOLD:
+            hidden.append(g)
+    return {"gaps": gaps, "blind_spot": blind, "hidden_strength": hidden}
+
+
 # ---------------------------------------------------------------- report assembly (database)
-TALENT_KEYS = ["mindset", "passion", "ability", "leadership", "area_manager"]
+TALENT_KEYS = ["mindset", "passion", "ability"]   # Section 1.0 only (2.0 role score is reported apart)
 
 
 def build_report(con, employee_id, cycle_id, viewer_employee_id):
@@ -112,10 +150,11 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
     subject_view = viewer_employee_id == employee_id
     ax = rows(con, """
         SELECT a.id, a.reviewer_type, a.reviewer_employee_id, a.submitted_at, a.position_code,
-               r.full_name AS reviewer_name, t.mindset, t.passion, t.ability, t.leadership, t.area_manager,
-               n.box_code
+               r.full_name AS reviewer_name, t.mindset, t.passion, t.ability, rs.score AS role_score,
+               rs.role_set, n.box_code
         FROM assessments a JOIN employees r ON r.id = a.reviewer_employee_id
         LEFT JOIN talent_scores t ON t.assessment_id = a.id
+        LEFT JOIN role_scores rs ON rs.assessment_id = a.id
         LEFT JOIN nine_box_results n ON n.assessment_id = a.id
         WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED'
         ORDER BY CASE a.reviewer_type WHEN 'SELF' THEN 1 WHEN 'MANAGER' THEN 2 WHEN 'PEER' THEN 3 ELSE 4 END, a.id""",
@@ -133,6 +172,7 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
             "reviewer_employee_id": None if anonymous else a["reviewer_employee_id"],
             "submitted_at": a["submitted_at"], "box_code": a["box_code"],
             "scores": {k: a[k] for k in TALENT_KEYS},
+            "role_score": a["role_score"], "role_set": a["role_set"],
         })
     ids = [r["assessment_id"] for r in raters]
     group_of = {r["assessment_id"]: r["group"] for r in raters}
@@ -170,7 +210,19 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
         if vals:
             item = compare(grouped(vals))
             item["code"] = k
+            item.update(group_gaps(item))
             talent.append(item)
+    # Section 2.0 role effectiveness, per rater group (separate from talent)
+    rvals = {r["assessment_id"]: r["role_score"] for r in raters if r.get("role_score") is not None}
+    role = None
+    if rvals:
+        role = compare(grouped(rvals))
+        role.update(group_gaps(role))
+        role["role_set"] = next(r["role_set"] for r in raters if r.get("role_set"))
+    org = rows(con, "SELECT AVG(mindset) AS mindset, AVG(passion) AS passion, AVG(ability) AS ability, COUNT(*) AS n "
+                    "FROM v_official_results WHERE cycle_id = ?", (cycle_id,))[0]
+    org_avg = {k: (round(org[k], 2) if org[k] is not None else None) for k in TALENT_KEYS}
+    org_avg["n"] = org["n"]
     culture = []
     cmap = {}
     for c in cult:
@@ -189,8 +241,9 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
         "cycles": cycles, "cycle_id": cycle_id, "subject_view": subject_view,
         "raters": raters,
         "group_counts": {g: counters.get(g, 0) for g in GROUPS},
-        "questions": questions, "talent": talent, "culture": culture,
+        "questions": questions, "talent": talent, "culture": culture, "role": role, "org_avg": org_avg,
         "alignment": alignment(questions),
+        "pairwise": pairwise(questions),
         "alignment_by_section": {s: alignment([q for q in questions if q["section"] == s])["score"]
                                  for s, _a, _b in qn.SECTIONS if any(q["section"] == s for q in questions)},
         "findings": {f: [q["code"] for q in pick(f)] for f in

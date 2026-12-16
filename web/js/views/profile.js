@@ -7,7 +7,8 @@ import { orgPanel } from "./org.js";
 import { lineChart } from "../charts.js";
 
 export async function renderProfile(main, [id], ctx) {
-  const [e, list] = await Promise.all([get("/api/employees/" + id), get("/api/assessments?employee_id=" + id)]);
+  const [e, list, ts] = await Promise.all([get("/api/employees/" + id), get("/api/assessments?employee_id=" + id),
+    get(`/api/employees/${id}/360`).catch(() => null)]);
   const x = e.trend.map((s) => s.bucket);
   const latest = e.trend[e.trend.length - 1];
   const rsGroup = ctx.meta.role_standard.group[e.position_code];
@@ -18,7 +19,7 @@ export async function renderProfile(main, [id], ctx) {
       <p class="muted">${e.manager_name ? esc(t("common.manager")) + ": " + esc(e.manager_name) + " · " : ""}${e.hire_date ? esc(t("common.hire_date")) + ": " + esc(e.hire_date) : ""}</p></div>
       <div class="head-r">${latest ? boxChip(Object.keys(latest.boxes).find((b) => latest.boxes[b])) : ""}
       <a class="btn" href="#/360/${e.id}">${esc(t("ts.view"))}</a></div></div>
-    <h2 class="panel-h">${esc(t("pg.talent"))}</h2>
+    <h2 class="panel-h"><span class="step step-h">1.0</span>${esc(t("pg.talent"))} <small class="muted">${esc(t("layer.1.note"))}</small></h2>
     ${latest ? `<div class="kpis">${["mindset", "passion", "ability"].map((k) => `<div class="kpi${below(k) ? " kpi-warn" : ""}"><span>${esc(t("talent." + k))}</span>
       <b>${fmt(latest[k])}</b><small>${levelChip(levelOf(latest[k]))} ${esc(latest.bucket)}</small>
       ${below(k) ? `<small class="warn-text">${esc(t("flag.BELOW_ROLE_STANDARD"))} (≥ ${rsMin.toFixed(1)})</small>` : ""}</div>`).join("")}
@@ -36,7 +37,10 @@ export async function renderProfile(main, [id], ctx) {
           `<li>${esc(cycleLabel(p))}: ${esc(t("prole." + p.target_role))} · ${esc(t("readiness." + p.readiness))}</li>`).join("")}</ul>` : ""}
       </section>
     </div>
+    ${rolePanel(e)}
+    ${compare360(ts, e)}
     ${orgPanel(e.org)}
+    <h2 class="panel-h"><span class="step step-h">3.0</span>${esc(t("h.section").replace(/^3\.0\s*/, ""))}</h2>
     ${growthPanel(e.growth, e.growth_visible)}
     <section class="card"><h2>${esc(t("profile.assessments"))}</h2>
       ${list.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.cycle"))}</th><th>${esc(t("common.reviewer_type"))}</th>
@@ -46,4 +50,45 @@ export async function renderProfile(main, [id], ctx) {
           <td class="hide-sm">${a.reviewer_name ? esc(a.reviewer_name) : `<i class="muted">${esc(t("common.anonymous"))}</i>`}</td>
           <td class="num">${fmt(a.mindset)}</td><td class="num">${fmt(a.passion)}</td><td class="num">${fmt(a.ability)}</td><td>${boxChip(a.box_code)}</td></tr>`).join("")}
         </tbody></table></div>` : `<p class="muted">${esc(t("list.empty"))}</p>`}</section>`;
+}
+
+// ---------------------------------------------------------------- 2.0 Role Effectiveness (separate from talent)
+function rolePanel(e) {
+  if (!e.role_set) return "";
+  const h = e.role_effectiveness, last = h[h.length - 1];
+  return `<h2 class="panel-h"><span class="step step-h">2.0</span>${esc(t("layer.2"))} · ${esc(t("roleset." + e.role_set))}
+      <small class="muted">${esc(t("layer.2.note"))}</small></h2>
+    <section class="card">${last ? `<div class="kpis"><div class="kpi"><span>${esc(t("roleset." + last.role_set))}</span>
+        <b>${fmt(last.score)}</b><small>${last.score != null ? levelChip(last.level) : ""} ${esc(cycleLabel(last))}</small></div></div>
+      ${h.length > 1 ? lineChart([{ key: "role", label: t("layer.2"), values: h.map((r) => r.score) }], h.map((r) => `${r.year} ${r.period}`), { min: 1, max: 5 }) : ""}`
+      : `<p class="muted">${esc(t("rolefx.none"))}</p>`}</section>`;
+}
+
+// ---------------------------------------------------------------- 360 comparison + alignment (Amendments 3 and 4)
+const G360 = ["SELF", "MANAGER", "PEER", "DIRECT_REPORT"];
+function compare360(d, e) {
+  const head = `<h2 class="panel-h">${esc(t("cmp.title"))} <a class="small" href="#/360/${e.id}">${esc(t("ts.view"))} →</a></h2>`;
+  if (!d || !d.cycle_id || !d.talent || !d.talent.length) return `${head}<section class="card"><p class="muted">${esc(t("cmp.none"))}</p></section>`;
+  const cyc = d.cycles.find((c) => c.id === d.cycle_id);
+  const bar = (label, v, cls) => `<div class="cbar ${cls}"><span class="cl">${esc(label)}</span>
+      <span class="ct"><i style="width:${v == null ? 0 : (v / 5) * 100}%"></i></span><b>${v == null ? "–" : fmt(v)}</b></div>`;
+  const dims = d.talent.map((it) => {
+    const flags = [...it.blind_spot.map((g) => ["blind", g]), ...it.hidden_strength.map((g) => ["hidden", g])];
+    return `<div class="cmp-dim"><h3>${esc(t("talent." + it.code))}</h3>
+      ${G360.map((g) => bar(t("reviewer." + g), it.groups[g].avg, "g-" + g.toLowerCase())).join("")}
+      ${bar(t("cmp.org"), d.org_avg[it.code], "g-org")}
+      ${flags.map(([k, g]) => `<p class="cmp-flag cmp-${k}"><b>${esc(t(k === "blind" ? "cmp.blind" : "cmp.hidden"))}</b>
+        ${esc(t("cmp.gap", { self: fmt(it.groups.SELF.avg), group: t("reviewer." + g), v: fmt(it.groups[g].avg), gap: fmt(Math.abs(it.gaps[g])) }))}</p>`).join("")}
+    </div>`;
+  }).join("");
+  const pairs = d.pairwise.map((p) => `<tr><td>${esc(t("reviewer." + p.a))} ↔ ${esc(t("reviewer." + p.b))}</td>
+      <td class="num">${p.score == null ? "–" : p.score + "%"}</td>
+      <td>${p.band ? `<span class="al al-${p.band.toLowerCase()}">${esc(t("cmp.align." + p.band))}</span>` : `<span class="muted">${esc(t("cmp.no_pair"))}</span>`}</td>
+      <td class="num muted hide-sm">${p.items || ""}</td></tr>`).join("");
+  return `${head}<section class="card"><p class="muted small">${esc(cycleLabel(cyc))} · ${esc(t("cmp.sub", { gap: fmt(d.settings.gap_threshold) }))}</p>
+      <div class="cmp-grid">${dims}</div>
+      <h3>${esc(t("cmp.alignment"))}</h3><p class="muted small">${esc(t("cmp.alignment_sub"))}</p>
+      <div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("cmp.pair"))}</th><th class="num">${esc(t("cmp.align_pct"))}</th>
+        <th>${esc(t("cmp.level"))}</th><th class="num hide-sm">${esc(t("cmp.items"))}</th></tr></thead><tbody>${pairs}</tbody></table></div>
+    </section>`;
 }

@@ -1,0 +1,58 @@
+"""Amendment: 1.0 universal / 2.0 role effectiveness kept apart; seed holds only org-chart people."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
+import db  # noqa: E402
+import orgchart  # noqa: E402
+import questionnaire as qn  # noqa: E402
+import scoring  # noqa: E402
+import seed  # noqa: E402
+import three_sixty  # noqa: E402
+
+
+class Layers(unittest.TestCase):
+    def test_everyone_gets_same_universal_questions(self):
+        base = qn.universal_questions()
+        self.assertEqual(len(base), 21)
+        for pos, *_ in qn.POSITIONS:
+            self.assertEqual(qn.questions_for(pos)[:21], base)
+
+    def test_role_sets(self):
+        self.assertEqual(qn.role_set("OIC"), "OIC")
+        self.assertEqual(qn.role_set("EXECUTIVE", "COO"), "COO")
+        self.assertEqual(qn.role_set("EXECUTIVE", "CMO"), "CMO")
+        self.assertIsNone(qn.role_set("FOH"))
+        self.assertEqual(len(qn.questions_for("DIC")), 21 + 8)
+
+    def test_role_questions_do_not_change_talent(self):
+        base = {q: 4 for q in qn.universal_questions()}
+        low_role = dict(base, **{q: 1 for q in qn.QUESTIONS["ROLE_OIC"]})
+        a, b = scoring.score_assessment(base), scoring.score_assessment(low_role)
+        self.assertEqual(a["talent"], b["talent"])
+        self.assertEqual(a["nine_box"], b["nine_box"])
+        self.assertEqual(scoring.role_effectiveness(low_role, "OIC")["score"], 1)
+
+    def test_pairwise_alignment(self):
+        q = three_sixty.compare({"SELF": [5], "MANAGER": [3], "PEER": [5]})
+        q.update({"code": "M1", "section": "MINDSET"})
+        p = {(x["a"], x["b"]): x for x in three_sixty.pairwise([q])}
+        self.assertEqual(p[("SELF", "MANAGER")]["score"], 50)
+        self.assertEqual(p[("SELF", "PEER")]["band"], "HIGH")
+        self.assertIsNone(p[("SELF", "DIRECT_REPORT")]["score"])
+        g = three_sixty.group_gaps(q)
+        self.assertEqual(g["blind_spot"], ["MANAGER"])
+
+    def test_default_seed_has_only_org_chart_people(self):
+        con = db.connect(":memory:")
+        db.init_schema(con)
+        seed.run(con)
+        names = {r["full_name"] for r in db.rows(con, "SELECT full_name FROM employees")}
+        chart = {p["name"] for p in orgchart.load_file()["people"]}
+        self.assertEqual(names, chart)
+        self.assertEqual(db.one(con, "SELECT COUNT(*) AS n FROM assessments")["n"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

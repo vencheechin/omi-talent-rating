@@ -19,7 +19,7 @@ class OrgChart(unittest.TestCase):
     def setUpClass(cls):
         cls.con = db.connect(":memory:")
         db.init_schema(cls.con)
-        seed.run(cls.con)
+        seed.run(cls.con, demo_staff=True)
         cls.ids = {r["full_name"]: r["id"] for r in db.rows(cls.con, "SELECT id, full_name FROM employees")}
 
     def test_every_person_and_function_imported(self):

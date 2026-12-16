@@ -31,10 +31,8 @@ TALENT_DIMENSIONS = {
     "mindset": ["M1", "M2", "M3", "M4", "M5", "M6"],
     "passion": ["P1", "P2", "P3", "P4", "P5", "P6"],
     "ability": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"],
-    # informational section averages (not part of the Nine Box)
-    "leadership": ["L1", "L2", "L3", "L4", "L5", "L6"],
-    "area_manager": ["AM1", "AM2", "AM3", "AM4", "AM5", "AM6", "AM7", "AM8"],
 }
+# (Leadership / Area Manager averages moved to Section 2.0 Role Effectiveness: see role_effectiveness())
 
 # ---------------------------------------------------------------- thresholds (DO NOT MODIFY)
 HIGH_MIN = 4.20     # High   4.20 - 5.00
@@ -153,6 +151,18 @@ def nine_box(talent, risk):
     if box == "CORE_TALENT" and fails:
         box = CORE_FALLBACK_BOX
     return {"box": box, "core_gate_passed": not fails, "core_gate_fail_reasons": fails}
+
+
+def role_effectiveness(ratings, role_set):
+    """Section 2.0: average of the role-set questions (N/O excluded) and its High/Medium/Low level.
+    Kept apart from talent: never used by Mindset, Passion, Ability, Nine Box or the Core gate."""
+    import questionnaire as qn
+    if not role_set:
+        return None
+    qs = qn.QUESTIONS[qn.role_section(role_set)]
+    vals = [ratings.get(q) for q in qs]
+    score = _avg(vals)
+    return {"role_set": role_set, "score": score, "level": level(score), "items_rated": sum(v is not None for v in vals)}
 
 
 def role_standard(position_code, mindset, passion):

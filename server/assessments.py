@@ -22,11 +22,22 @@ def ratings_from_codes(answers, question_codes):
     return {q: qn.RATING_VALUES.get(answers.get(q)) for q in question_codes}
 
 
+def job_title(con, employee_id):
+    r = one(con, "SELECT job_title FROM employees WHERE id = ?", (employee_id,)) if employee_id else None
+    return r["job_title"] if r else None
+
+
+def role_set_for(con, payload):
+    return qn.role_set(payload.get("position_code"), job_title(con, payload.get("employee_id")))
+
+
 def preview(con, payload):
-    pos = position_row(con, payload.get("position_code") or "") or {"is_oic_or_above": 0, "is_area_manager": 0}
-    codes = qn.questions_for_position(pos)
+    codes = qn.questions_for(payload.get("position_code"), job_title(con, payload.get("employee_id")))
     answers = payload.get("answers") or {}
-    return scoring.score_assessment(ratings_from_codes(answers, codes))
+    ratings = ratings_from_codes(answers, codes)
+    res = scoring.score_assessment(ratings)          # Section 1.0 (talent)
+    res["role"] = scoring.role_effectiveness(ratings, role_set_for(con, payload))   # Section 2.0, separate
+    return res
 
 
 def validate(con, payload):
@@ -50,7 +61,7 @@ def validate(con, payload):
     pos = position_row(con, payload.get("position_code") or "")
     answers = payload.get("answers") or {}
     if pos:
-        for q in qn.questions_for_position(pos):
+        for q in qn.questions_for(pos["code"], job_title(con, payload.get("employee_id"))):
             if answers.get(q) not in qn.RATING_VALUES:
                 errs["q." + q] = "required"
     # Section 3.0 (Self only) — validated and stored separately; never part of talent scoring
@@ -76,16 +87,17 @@ def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh
     """Validate, score and store one submitted assessment. Returns new assessment id."""
     pos = validate(con, payload)
     cycle_id = get_or_create_cycle(con, payload["year"], payload["period"])
-    codes = qn.questions_for_position(pos)
+    rs = role_set_for(con, payload)
+    codes = qn.questions_for(pos["code"], job_title(con, payload.get("employee_id")))
     answers = payload["answers"]
     ts = submitted_at or now()
     cur = con.execute("""
         INSERT INTO assessments(cycle_id, employee_id, reviewer_employee_id, reviewer_type, outlet_id,
-            department_id, position_code, biggest_strength, biggest_development, outstanding_example,
+            department_id, position_code, role_set, biggest_strength, biggest_development, outstanding_example,
             development_example, status, created_by_user_id, submitted_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?)""", (
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?)""", (
         cycle_id, int(payload["employee_id"]), reviewer_employee_id, payload["reviewer_type"],
-        int(payload["outlet_id"]), int(payload["department_id"]), payload["position_code"],
+        int(payload["outlet_id"]), int(payload["department_id"]), payload["position_code"], rs,
         payload["biggest_strength"], payload["biggest_development"],
         (payload.get("outstanding_example") or "").strip() or None,
         (payload.get("development_example") or "").strip() or None, user_id, ts))
@@ -93,7 +105,12 @@ def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh
     con.executemany(
         "INSERT INTO responses(assessment_id, question_code, rating_code, rating_value) VALUES (?,?,?,?)",
         [(aid, q, answers[q], qn.RATING_VALUES[answers[q]]) for q in codes])
-    write_scores(con, aid, scoring.score_assessment(ratings_from_codes(answers, codes)))
+    ratings = ratings_from_codes(answers, codes)
+    write_scores(con, aid, scoring.score_assessment(ratings))            # Section 1.0
+    role = scoring.role_effectiveness(ratings, rs)                       # Section 2.0 (separate table)
+    if role:
+        con.execute("INSERT OR REPLACE INTO role_scores(assessment_id, role_set, score, level, items_rated) VALUES (?,?,?,?,?)",
+                    (aid, role["role_set"], role["score"], role["level"], role["items_rated"]))
     if payload["reviewer_type"] == "SELF":
         growth.save(con, aid, payload["growth"])
     con.execute("INSERT INTO assessment_history(assessment_id, action, user_id, at, payload_json) VALUES (?,?,?,?,?)",
@@ -114,7 +131,7 @@ def write_scores(con, aid, res):
                     [(aid, d, v["score"], v["items_rated"]) for d, v in res["culture"].items()])
     con.execute("""INSERT OR REPLACE INTO talent_scores(assessment_id, mindset, passion, ability, leadership,
                    area_manager, a9, mindset_level, passion_level, ability_level) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                (aid, t["mindset"], t["passion"], t["ability"], t["leadership"], t["area_manager"], t["a9"],
+                (aid, t["mindset"], t["passion"], t["ability"], None, None, t["a9"],
                  t["mindset_level"], t["passion_level"], t["ability_level"]))
     con.execute("""INSERT OR REPLACE INTO nine_box_results(assessment_id, box_code, core_gate_passed,
                    core_gate_fail_reasons, culture_risk, severe_culture_risk, culture_risk_reasons)
@@ -145,6 +162,7 @@ def detail(con, aid):
     for k in ("core_gate_fail_reasons", "culture_risk_reasons"):
         nb[k] = json.loads(nb.get(k) or "[]")
     a["nine_box"] = nb
+    a["role"] = one(con, "SELECT role_set, score, level, items_rated FROM role_scores WHERE assessment_id = ?", (aid,))
     t = a["talent"] or {}
     a["role_standard"] = scoring.role_standard(a["position_code"], t.get("mindset"), t.get("passion"))
     a["growth"] = growth.load(con, aid) if a["reviewer_type"] == "SELF" else None

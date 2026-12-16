@@ -157,6 +157,7 @@ def meta(con, user, q, body, args):
         "rating_scale": [c for c, _ in qn.RATING_SCALE],
         "strength_options": qn.STRENGTH_OPTIONS,
         "sections": [{"code": c, "rule": r, "questions": qn.QUESTIONS[c]} for c, _s, r in qn.SECTIONS],
+        "role_sets": {"by_title": qn.ROLE_SET_BY_TITLE, "by_position": qn.ROLE_SET_BY_POSITION, "all": qn.ROLE_SETS},
         "pipeline_roles": qn.PIPELINE_ROLES,
         "readiness": qn.READINESS,
         "turnover_levels": qn.TURNOVER_RISK,
@@ -178,7 +179,7 @@ def employees(con, user, q, body, args):
     if assessable:
         where, params = "e.status = 'ACTIVE'", []   # peers / upward reviews may sit outside view scope
     data = rows(con, """SELECT e.id, e.employee_no, e.full_name, e.outlet_id, e.department_id, e.position_code,
-                        e.manager_id, o.name AS outlet_name, d.code AS department_code
+                        e.job_title, e.manager_id, o.name AS outlet_name, d.code AS department_code
                         FROM employees e JOIN outlets o ON o.id = e.outlet_id JOIN departments d ON d.id = e.department_id
                         WHERE %s ORDER BY e.full_name""" % where, params)
     if assessable:
@@ -210,6 +211,12 @@ def employee(con, user, q, body, args):
     e["pipeline"] = rows(con, """SELECT p.*, c.year, c.period FROM talent_pipeline p JOIN review_cycles c ON c.id = p.cycle_id
                                  WHERE p.employee_id = ? ORDER BY c.start_date DESC""", (eid,))
     e["org"] = orgchart.person(con, eid)
+    # Section 2.0 Role Effectiveness history (official = manager review), kept apart from talent
+    e["role_effectiveness"] = rows(con, """SELECT c.year, c.period, rs.role_set, rs.score, rs.level, a.id AS assessment_id
+        FROM role_scores rs JOIN assessments a ON a.id = rs.assessment_id JOIN review_cycles c ON c.id = a.cycle_id
+        WHERE a.employee_id = ? AND a.reviewer_type = 'MANAGER' AND a.status = 'SUBMITTED'
+        ORDER BY c.start_date, a.id""", (eid,))
+    e["role_set"] = qn.role_set(e["position_code"], e["job_title"])
     return e
 
 
@@ -442,6 +449,10 @@ def add_pipeline(con, user, q, body, args):
     if body.get("readiness") not in qn.READINESS:
         errs["readiness"] = "required"
     succ = body.get("successor_for_id") or None
+    if body.get("target_role") in ("COO_SUCCESSOR", "CMO_SUCCESSOR"):   # successor for the current COO / CMO
+        holder = one(con, "SELECT id FROM employees WHERE job_title = ? AND status = 'ACTIVE'",
+                     (body["target_role"].split("_")[0],))
+        succ = holder["id"] if holder else None
     if body.get("target_role") == "SUCCESSOR" and not succ:
         errs["successor_for_id"] = "required"
     cycle = body.get("cycle_id")
@@ -455,7 +466,8 @@ def add_pipeline(con, user, q, body, args):
                    successor_for_id = excluded.successor_for_id, nominated_by_user_id = excluded.nominated_by_user_id,
                    updated_at = excluded.updated_at""",
                 (cycle, eid, body["target_role"], body["readiness"],
-                 succ if body["target_role"] == "SUCCESSOR" else None, user["id"], now()))
+                 succ if body["target_role"] in ("SUCCESSOR", "COO_SUCCESSOR", "CMO_SUCCESSOR") else None,
+                 user["id"], now()))
     con.commit()
     return {"ok": True}
 

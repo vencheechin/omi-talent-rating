@@ -1,7 +1,7 @@
 // Assessment Setup + questionnaire. All inputs are dropdowns except two 200-char text fields.
 import { t } from "../i18n.js";
 import { get, post } from "../api.js";
-import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid } from "../ui.js";
+import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js";
 import { scoreTiles, gateAndRisk } from "./assessments.js";
 
 let state = null;
@@ -23,11 +23,15 @@ function fresh() {
     growth: { wealth: {}, skills: [], core_skill: "", current_level: "", target_level: "", priority_wealth: "", priority_skill: "" } };
 }
 
+// Section 2.0 role set: job title first (COO, CMO), then position (same rule as the server)
+function roleSet(meta) {
+  const emp = employees && employees.find((e) => e.id === state.employee_id);
+  return (emp && meta.role_sets.by_title[emp.job_title]) || meta.role_sets.by_position[state.position_code] || null;
+}
+
 function visibleSections(meta) {
-  const pos = meta.positions.find((p) => p.code === state.position_code);
-  return meta.sections.filter((s) => s.rule === "ALL"
-    || (s.rule === "OIC_OR_ABOVE" && pos && pos.is_oic_or_above)
-    || (s.rule === "AREA_MANAGER" && pos && pos.is_area_manager));
+  const rs = roleSet(meta);
+  return meta.sections.filter((s) => s.rule === "ALL" || (rs && s.rule === "ROLE:" + rs));
 }
 
 export async function renderForm(main, _p, ctx) {
@@ -132,11 +136,12 @@ function renderQuestions(main, ctx) {
       <h2><span class="step">2</span>${esc(t("setup.step2"))} <span class="progress" id="prog">${esc(t("form.progress", { done, total }))}</span></h2>
       ${state.reviewer_type && state.reviewer_type !== "SELF" ? `<p class="anon-note ${meta.anonymous_groups.includes(state.reviewer_type) ? "anon" : "named"}">
         ${esc(t(meta.anonymous_groups.includes(state.reviewer_type) ? "form.anon_yes" : "form.anon_no"))}</p>` : ""}
-      ${secs.map((s, i) => `<fieldset class="sec sec-${s.code.toLowerCase()}">
-        <legend class="sec-title">${i + 1}. ${esc(t("section." + s.code))}</legend>
+      <div class="layer-h"><span class="step step-h">1.0</span><div><b>${esc(t("layer.1"))}</b><small>${esc(t("layer.1.note"))}</small></div></div>
+      ${secs.map((s, i) => `${s.rule !== "ALL" ? `<div class="layer-h layer-2"><span class="step step-h">2.0</span><div><b>${esc(t("layer.2"))}</b><small>${esc(t("layer.2.note"))}</small></div></div>` : ""}
+      <fieldset class="sec sec-${s.code.toLowerCase()}">
+        <legend class="sec-title">${s.rule === "ALL" ? `${i + 1}. ` : `${esc(t("section.letter." + s.code))} `}${esc(t("section." + s.code))}</legend>
         ${guideFor(s.code)}
-        ${s.rule === "OIC_OR_ABOVE" ? `<p class="cond">${esc(t("form.shown_oic"))}</p>` : ""}
-        ${s.rule === "AREA_MANAGER" ? `<p class="cond">${esc(t("form.shown_am"))}</p>` : ""}
+        ${s.rule !== "ALL" ? `<p class="cond">${esc(t("form.shown_role", { role: t("roleset." + s.rule.slice(5)) }))}</p>` : ""}
         ${s.questions.map((q) => `<div class="qrow${state.errors["q." + q] ? " has-err" : ""}">
           <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span>${esc(t("q." + q))}</span>${ratingOpts(q)}</div>`).join("")}
       </fieldset>`).join("")}
@@ -250,7 +255,10 @@ function renderPreview(main) {
     ${scoreTiles(previewData.talent)}
     <div class="pv-box">${boxChip(nb.box)}</div>
     ${nineBoxGrid(nb.box)}
-    ${gateAndRisk({ core_gate_fail_reasons: nb.core_gate_fail_reasons, culture_risk_reasons: previewData.risk.reasons })}`;
+    ${gateAndRisk({ core_gate_fail_reasons: nb.core_gate_fail_reasons, culture_risk_reasons: previewData.risk.reasons })}
+    ${previewData.role ? `<div class="role-pv"><small>2.0 ${esc(t("layer.2"))} · ${esc(t("roleset." + previewData.role.role_set))}</small>
+      <b>${fmt(previewData.role.score)}</b> ${previewData.role.score != null ? levelChip(previewData.role.level) : ""}
+      <small class="muted">${esc(t("layer.2.short"))}</small></div>` : ""}`;
 }
 
 function validate(meta) {

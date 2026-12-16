@@ -4,22 +4,48 @@ These are the finalised OMI definitions. Do not redesign; change wording only in
 translation dictionaries.
 """
 
+# Section 1.0 Universal Assessment (everyone) determines Mindset, Passion, Ability and Nine Box.
+# Section 2.0 Role Effectiveness (by position / job title) is for promotion readiness, leadership
+# evaluation and succession only: it never affects Mindset, Passion, Ability or Nine Box.
+# Section 3.0 Personal Happiness & Growth (Self only) lives in growth.py.
 SECTIONS = [
-    # code, seq, condition rule
+    # code, seq, condition rule ("ALL" or "ROLE:<role set>")
     ("MINDSET", 1, "ALL"),
     ("PASSION", 2, "ALL"),
     ("ABILITY", 3, "ALL"),
-    ("LEADERSHIP", 4, "OIC_OR_ABOVE"),
-    ("AREA_MANAGER", 5, "AREA_MANAGER"),
+    ("ROLE_OIC", 4, "ROLE:OIC"),                     # 2.1
+    ("ROLE_AREA_MANAGER", 5, "ROLE:AREA_MANAGER"),   # 2.2
+    ("ROLE_HQ_MANAGER", 6, "ROLE:HQ_MANAGER"),       # 2.3
+    ("ROLE_DIC", 7, "ROLE:DIC"),                     # 2.4
+    ("ROLE_COO", 8, "ROLE:COO"),                     # 2.5
+    ("ROLE_CMO", 9, "ROLE:CMO"),                     # 2.6
 ]
+UNIVERSAL_SECTIONS = ["MINDSET", "PASSION", "ABILITY"]
 
 QUESTIONS = {
     "MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6"],
     "PASSION": ["P1", "P2", "P3", "P4", "P5", "P6"],
     "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"],
-    "LEADERSHIP": ["L1", "L2", "L3", "L4", "L5", "L6"],
-    "AREA_MANAGER": ["AM1", "AM2", "AM3", "AM4", "AM5", "AM6", "AM7", "AM8"],
+    "ROLE_OIC": ["OIC1", "OIC2", "OIC3", "OIC4", "OIC5", "OIC6"],
+    "ROLE_AREA_MANAGER": ["AM1", "AM2", "AM3", "AM4", "AM5", "AM6", "AM7", "AM8"],
+    "ROLE_HQ_MANAGER": ["HQ1", "HQ2", "HQ3", "HQ4", "HQ5", "HQ6"],
+    "ROLE_DIC": ["DIC1", "DIC2", "DIC3", "DIC4", "DIC5", "DIC6", "DIC7", "DIC8"],
+    "ROLE_COO": ["COO1", "COO2", "COO3", "COO4", "COO5", "COO6", "COO7", "COO8"],
+    "ROLE_CMO": ["CMO1", "CMO2", "CMO3", "CMO4", "CMO5", "CMO6", "CMO7", "CMO8"],
 }
+
+# Which role set (Section 2.x) a person gets: job title first (COO, CMO), then position.
+ROLE_SETS = ["OIC", "AREA_MANAGER", "HQ_MANAGER", "DIC", "COO", "CMO"]
+ROLE_SET_BY_TITLE = {"COO": "COO", "CMO": "CMO"}
+ROLE_SET_BY_POSITION = {"OIC": "OIC", "AREA_MANAGER": "AREA_MANAGER", "HQ_MANAGER": "HQ_MANAGER", "DIC": "DIC"}
+
+
+def role_set(position_code, job_title=None):
+    return ROLE_SET_BY_TITLE.get(job_title or "") or ROLE_SET_BY_POSITION.get(position_code or "")
+
+
+def role_section(rs):
+    return "ROLE_" + rs if rs else None
 
 # Rating scale: code -> numeric value (N/O = Not Observed = no value)
 RATING_SCALE = [("5", 5), ("4", 4), ("3", 3), ("2", 2), ("1", 1), ("NO", None)]
@@ -59,7 +85,7 @@ STRENGTH_OPTIONS = [
     "TALENT_DEVELOPMENT", "LEARNING_AGILITY", "CONTINUOUS_IMPROVEMENT",
 ]
 
-PIPELINE_ROLES = ["SUPERVISOR", "OIC", "AREA_MANAGER", "HQ_MANAGER", "DIC", "SUCCESSOR"]
+PIPELINE_ROLES = ["SUPERVISOR", "OIC", "AREA_MANAGER", "HQ_MANAGER", "DIC", "COO_SUCCESSOR", "CMO_SUCCESSOR", "SUCCESSOR"]
 READINESS = ["6M", "12M", "24M"]
 TURNOVER_RISK = ["LOW", "MEDIUM", "HIGH"]
 
@@ -68,19 +94,15 @@ ROLES = ["EMPLOYEE", "MANAGER", "DEPT_MANAGER", "DIC", "COO", "CEO"]
 TEXT_FIELD_MAX = 200
 
 
-def sections_for_position(position):
-    """Return the section codes shown for a position dict
-    ({'is_oic_or_above': 0/1, 'is_area_manager': 0/1})."""
-    out = []
-    for code, _seq, rule in SECTIONS:
-        if rule == "ALL":
-            out.append(code)
-        elif rule == "OIC_OR_ABOVE" and position.get("is_oic_or_above"):
-            out.append(code)
-        elif rule == "AREA_MANAGER" and position.get("is_area_manager"):
-            out.append(code)
-    return out
+def sections_for(position_code, job_title=None):
+    """Section codes shown: 1.0 universal sections + the person's 2.x role section (if any)."""
+    rs = role_set(position_code, job_title)
+    return UNIVERSAL_SECTIONS + ([role_section(rs)] if rs else [])
 
 
-def questions_for_position(position):
-    return [q for s in sections_for_position(position) for q in QUESTIONS[s]]
+def questions_for(position_code, job_title=None):
+    return [q for s in sections_for(position_code, job_title) for q in QUESTIONS[s]]
+
+
+def universal_questions():
+    return [q for s in UNIVERSAL_SECTIONS for q in QUESTIONS[s]]

@@ -96,7 +96,9 @@ async function pipeline(el, d, ctx, main) {
         ${d.readiness.map((r) => `<th class="num">${esc(t("readiness." + r))}</th>`).join("")}<th class="num">${esc(t("common.total"))}</th></tr></thead>
         <tbody>${d.roles.map((r) => {
           const tot = d.readiness.reduce((a, x) => a + d.matrix[r][x], 0);
-          return `<tr><td>${esc(t("prole." + r))}</td>${d.readiness.map((x) => `<td class="num pm pm-${x}">${d.matrix[r][x] || "<span class=muted>·</span>"}</td>`).join("")}<td class="num"><b>${tot}</b></td></tr>`;
+          const cell = (x) => d.matrix[r][x] ? `<b>${d.matrix[r][x]}</b><span class="pm-names">${d.names[r][x].map((p) =>
+            `<a href="#/employee/${p.id}">${esc(p.name)}</a>`).join("")}</span>` : "<span class=muted>·</span>";
+          return `<tr><td>${esc(t("prole." + r))}</td>${d.readiness.map((x) => `<td class="num pm pm-${x}">${cell(x)}</td>`).join("")}<td class="num"><b>${tot}</b></td></tr>`;
         }).join("")}</tbody></table></div></section>
     ${me.can_manage_pipeline ? `<section class="card"><h2>${esc(t("pipeline.nominate"))}</h2><form id="nom" class="fgrid fgrid-4">
       <div class="field"><span>${esc(t("common.employee"))}</span><div id="nom_emp"></div></div>

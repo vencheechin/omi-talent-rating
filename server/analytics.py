@@ -82,8 +82,9 @@ def culture_heatmap(con, scope, cycle_id, by="outlet"):
 
 
 # ---------------------------------------------------------------- 3. talent pipeline
-PIPELINE_ROLES = ["SUPERVISOR", "OIC", "AREA_MANAGER", "HQ_MANAGER", "DIC", "SUCCESSOR"]
-READINESS = ["6M", "12M", "24M"]
+import questionnaire as _qn
+PIPELINE_ROLES = _qn.PIPELINE_ROLES
+READINESS = _qn.READINESS
 
 
 def pipeline(con, scope, cycle_id):
@@ -100,9 +101,11 @@ def pipeline(con, scope, cycle_id):
         WHERE p.cycle_id = ? AND %s
         ORDER BY p.target_role, p.readiness, e.full_name""" % where, [cycle_id] + params)
     matrix = {role: {rd: 0 for rd in READINESS} for role in PIPELINE_ROLES}
+    names = {role: {rd: [] for rd in READINESS} for role in PIPELINE_ROLES}
     for it in items:
         matrix[it["target_role"]][it["readiness"]] += 1
-    return {"roles": PIPELINE_ROLES, "readiness": READINESS, "matrix": matrix, "items": items}
+        names[it["target_role"]][it["readiness"]].append({"id": it["employee_id"], "name": it["full_name"]})
+    return {"roles": PIPELINE_ROLES, "readiness": READINESS, "matrix": matrix, "names": names, "items": items}
 
 
 # ---------------------------------------------------------------- 4. high risk

@@ -101,8 +101,8 @@ export async function renderReport(main, [id], ctx) {
       <a class="btn" href="#/360/${a.employee_id}">${esc(t("ts.view"))}</a></div></div>
     <div class="grid2">
       <section class="card"><h2>${esc(t("report.talent"))}</h2>${scoreTiles(a.talent)}
-        ${a.talent && a.talent.leadership != null ? `<p class="extra">${esc(t("talent.leadership"))}: <b>${fmt(a.talent.leadership)}</b></p>` : ""}
-        ${a.talent && a.talent.area_manager != null ? `<p class="extra">${esc(t("talent.area_manager"))}: <b>${fmt(a.talent.area_manager)}</b></p>` : ""}
+        ${a.role ? `<div class="role-pv"><small>2.0 ${esc(t("layer.2"))} · ${esc(t("roleset." + a.role.role_set))}</small>
+          <b>${fmt(a.role.score)}</b> ${a.role.score != null ? levelChip(a.role.level) : ""}<small class="muted">${esc(t("layer.2.short"))}</small></div>` : ""}
       </section>
       <section class="card"><h2>${esc(t("report.nine_box"))} ${boxChip(a.nine_box.box_code)}</h2>${nineBoxGrid(a.nine_box.box_code)}</section>
       <section class="card"><h2>${esc(t("report.culture"))}</h2>${cultureBars(a.culture)}</section>

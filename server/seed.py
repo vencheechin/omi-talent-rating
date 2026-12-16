@@ -1,5 +1,10 @@
-"""Demo data: a fictional organisation with two years of quarterly assessments.
-Run automatically by `app.py --seed` on an empty database."""
+"""Seed data. Run automatically by `app.py --seed` on an empty database.
+
+Default: ONLY the real organisation from the org chart (OMI Group Org Chart 020226.pdf) and the four
+outlets. No fictional names and no generated ratings: assessments come from real use.
+
+demo_staff=True (tests / local experiments only) adds fictional outlet teams with two years of
+generated quarterly assessments, so dashboards and analytics can be exercised."""
 import random
 
 import analytics
@@ -31,7 +36,7 @@ DEV_EXAMPLES = ["Needs to give feedback earlier instead of waiting for issues to
                 "Can improve follow-through on agreed actions."]
 
 
-def run(con, rng_seed=7):
+def run(con, rng_seed=7, demo_staff=False):
     rng = random.Random(rng_seed)
     used = set()
 
@@ -73,6 +78,12 @@ def run(con, rng_seed=7):
                        "traits": traits(None), "named": True, "real": True})
     ray = keys["RAY"]
     coo_u = next(p["uid"] for p in people if p["id"] == ray)
+    if not demo_staff:
+        import datetime
+        today = datetime.date.today()
+        assessments.get_or_create_cycle(con, today.year, "Q%d" % ((today.month - 1) // 3 + 1))   # current cycle
+        con.commit()
+        return
 
     def emp(outlet_code, dept_code, pos, manager, role, archetype=None, full_name=None):
         counter[0] += 1
@@ -122,10 +133,11 @@ def run(con, rng_seed=7):
         mu = {"M": t["m"] + shift, "P": t["p"] + shift, "A": t["a"] + shift, "L": t["a"] + shift - 0.2,
               "AM": t["a"] + shift - 0.1}
         rater = rng.gauss(0, 0.2) if kind == "PEER" else 0
-        codes = qn.questions_for_position(pos_rows[emp_rows[p["id"]]["position_code"]])
+        e = emp_rows[p["id"]]
+        codes = qn.questions_for(e["position_code"], e["job_title"])
         out = {}
         for q in codes:
-            sec = "AM" if q.startswith("AM") else q[0]
+            sec = q[0] if q[0] in "MPA" and q[1].isdigit() else "AM" if q.startswith("AM") else "L"
             lens = t["self"][sec] if kind == "SELF" else t["sub"] if kind == "DIRECT_REPORT" else rater
             out[q] = rating(mu[sec] + lens + t["items"].get((kind, q), 0))
         return out

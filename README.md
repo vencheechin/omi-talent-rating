@@ -11,8 +11,10 @@ Needs only Python 3.9+ (no packages, no build step).
 python3 server/app.py --port 8860 --db data/omi.db --seed
 ```
 
-Open http://127.0.0.1:8860. `--seed` loads a fictional demo organisation (101 people, 9 outlets in
-OMI HQ plus OMI 380, OMI Chatswood, OMI Chadstone and OMI Canberra (Australia), 2 years of quarterly assessments) into an empty database. Sign-in is a **demo account
+Open http://127.0.0.1:8860. `--seed` loads the real organisation into an empty database: the 22 people
+in *OMI Group Org Chart 020226.pdf*, OMI HQ plus OMI 380, OMI Chatswood, OMI Chadstone and OMI Canberra (Australia),
+and the current review cycle. **No fictional names and no ratings**: dashboards fill up as real assessments are
+submitted. (`seed.run(con, demo_staff=True)` adds fictional outlet teams with generated ratings; tests only.) Sign-in is a **demo account
 picker**. Replace `/api/demo-users` + `/api/login` with company SSO before real use.
 
 Tests: `python3 -m unittest discover -s tests`
@@ -85,8 +87,8 @@ For a shared database, run `server/app.py` on a cloud host instead (see "Cloud /
   (functions with no 2nd In-Charge, unassigned functions, how many functions each person carries).
 - **Used by:** talent scope (Manager = downline, Department Manager = own department **including sub-departments**),
   Personal Happiness scope (direct reports), reviewer types, profiles ("Position in organisation").
-- **Real vs demo:** HQ people come from the chart and have **no generated ratings**. Outlet teams (OIC, Supervisor,
-  MOD, FOH, BOH at OMI 380 / Chatswood / Chadstone / Canberra) are fictional demo people. OICs report to Ray (COO).
+- **People:** only the people on the chart (no fictional staff, no generated ratings). Outlet staff are added as
+  real employees when HQ provides the list.
 
 ### Org chart items for HQ to confirm
 1. **Reporting lines** marked `"derived": true` were not drawn on the chart and were worked out from who is in charge
@@ -131,10 +133,23 @@ Its settings are in `server/three_sixty.py` (marked `CONFIRM`).
   "not visible" note on the profile and no Section 3.0 on the assessment report.
 - Employee profiles show **Talent Rating** and **Personal Growth** as separate panels.
 
-## Demo test chain
-OMI 380: **Ven** (Area Manager) → **Ray** (OIC) → **Albus** (Supervisor) → FOH team. Albus has a full 360
-(self, manager, 3 peers, 4 subordinates). She rates her Mindset well above how others see it (blind spots) and her
-Ability below (hidden strengths).
+## Three separate layers (amendment, 16 Dec 2026)
+| Layer | Who | Determines |
+|---|---|---|
+| **1.0 Universal Assessment** | everyone, same 21 questions (M1–M6, P1–P6, A1–A9) | Mindset, Passion, Ability, Nine Box |
+| **2.0 Role Effectiveness** | by position / job title: 2.1 OIC (6), 2.2 Area Manager (8), 2.3 HQ Manager (6), 2.4 DIC (8), 2.5 COO (8), 2.6 CMO (8) | promotion readiness, leadership evaluation, succession |
+| **3.0 Personal Happiness & Growth** | Self only | happiness and personal development |
+
+- 2.0 is stored in `role_scores`, never read by talent scoring, Nine Box or the Core gate (test `test_layers`).
+  COO and CMO sets follow the job title; the others follow the position. FOH, BOH, MOD, Supervisor, HQ Staff and the CEO get no 2.0 set.
+- The old "Leadership (L1–L6)" section is replaced by 2.1 OIC; the Area Manager set (AM1–AM8) is now 2.2.
+- **Profile** shows 1.0, 2.0, the 360° comparison and 3.0 together.
+- **360° comparison:** Self / Manager / Peer / Subordinate / Organisation average for Mindset, Passion and Ability.
+  Self at least 1.0 above a group = **Potential Blind Spot**; 1.0 below = **Hidden Strength**.
+- **Assessment Alignment:** Self↔Manager, Self↔Peer, Self↔Subordinate, Manager↔Peer, Manager↔Subordinate.
+  Alignment % = 100 − 25 × average gap per question; High ≥ 85 %, Medium ≥ 70 %, Low below.
+- **Culture Analytics:** the 6 culture dimensions by outlet, department or country, as a heat map.
+- **Succession:** Supervisor, OIC, Area Manager, HQ Manager, DIC, COO successor, CMO successor × ready in 6 / 12 / 24 months, with names.
 
 ## Role standard (minimum Mindset & Passion)
 Set by HQ on 16 Dec 2026, in `server/questionnaire.py` (`ROLE_STANDARD_*`):

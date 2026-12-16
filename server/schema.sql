@@ -141,6 +141,7 @@ CREATE TABLE IF NOT EXISTS assessments (
     outlet_id             INTEGER NOT NULL REFERENCES outlets(id),
     department_id         INTEGER NOT NULL REFERENCES departments(id),
     position_code         TEXT NOT NULL REFERENCES positions(code),
+    role_set              TEXT,                 -- Section 2.0 role set used (OIC, AREA_MANAGER, HQ_MANAGER, DIC, COO, CMO)
     biggest_strength      TEXT NOT NULL REFERENCES strength_options(code),
     biggest_development   TEXT NOT NULL REFERENCES strength_options(code),
     outstanding_example   TEXT CHECK (outstanding_example IS NULL OR length(outstanding_example) <= 200),
@@ -207,7 +208,7 @@ CREATE TABLE IF NOT EXISTS talent_pipeline (
     id                  INTEGER PRIMARY KEY,
     cycle_id            INTEGER NOT NULL REFERENCES review_cycles(id),
     employee_id         INTEGER NOT NULL REFERENCES employees(id),
-    target_role         TEXT NOT NULL CHECK (target_role IN ('SUPERVISOR','OIC','AREA_MANAGER','HQ_MANAGER','DIC','SUCCESSOR')),
+    target_role         TEXT NOT NULL CHECK (target_role IN ('SUPERVISOR','OIC','AREA_MANAGER','HQ_MANAGER','DIC','COO_SUCCESSOR','CMO_SUCCESSOR','SUCCESSOR')),
     readiness           TEXT NOT NULL CHECK (readiness IN ('6M','12M','24M')),
     successor_for_id    INTEGER REFERENCES employees(id),  -- required when target_role = SUCCESSOR
     nominated_by_user_id INTEGER REFERENCES users(id),
@@ -328,4 +329,13 @@ CREATE TABLE IF NOT EXISTS app_settings (
     value               TEXT NOT NULL,
     updated_by_user_id  INTEGER REFERENCES users(id),
     updated_at          TEXT
+);
+
+-- ---------------------------------------------------------------- Section 2.0 Role Effectiveness (separate from talent)
+CREATE TABLE IF NOT EXISTS role_scores (
+    assessment_id   INTEGER PRIMARY KEY REFERENCES assessments(id) ON DELETE CASCADE,
+    role_set        TEXT NOT NULL,              -- OIC, AREA_MANAGER, HQ_MANAGER, DIC, COO, CMO
+    score           REAL,
+    level           TEXT,
+    items_rated     INTEGER NOT NULL DEFAULT 0
 );
