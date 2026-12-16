@@ -4,7 +4,8 @@ import { t } from "./i18n.js";
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-export const fmt = (v, d = 2) => (v === null || v === undefined ? "–" : Number(v).toFixed(d));
+// Scores display to 1 decimal place (stored and classified at 2 decimals)
+export const fmt = (v, d = 1) => (v === null || v === undefined ? "–" : Number(v).toFixed(d));
 
 export function levelOf(v) {
   if (v === null || v === undefined) return null;

@@ -10,6 +10,8 @@ import { renderDashboard } from "./views/dashboards.js";
 import { renderProfile } from "./views/profile.js";
 import { renderThreeSixty } from "./views/threesixty.js";
 import { renderHappiness } from "./views/happiness.js";
+import { renderOrg } from "./views/org.js";
+import { renderSettings } from "./views/settings.js";
 
 const ctx = { me: null, meta: null };
 const root = document.getElementById("app");
@@ -23,6 +25,8 @@ const routes = [
   [/^#\/employee\/(\d+)$/, () => renderProfile],
   [/^#\/360\/(\d+)$/, () => renderThreeSixty],
   [/^#\/happy\/(\w+)$/, () => renderHappiness],
+  [/^#\/org\/(\w+)(?:\/(\d+))?$/, () => renderOrg],
+  [/^#\/settings$/, () => renderSettings],
 ];
 
 function defaultRoute() {
@@ -41,6 +45,8 @@ function shell(active) {
     ["#/assess/new", "nav.new", "new"],
     me.can_view_dashboards ? ["#/dash/distribution", "nav.dashboards", "dash"] : null,
     ["#/happy/heatmap", "nav.happiness", "happy"],
+    ["#/org/structure", "nav.org", "org"],
+    ["CEO", "COO"].includes(me.role) ? ["#/settings", "nav.settings", "settings"] : null,
     ["#/employee/" + me.employee_id, "nav.profile", "profile"],
   ].filter(Boolean);
   root.innerHTML = `
@@ -90,7 +96,7 @@ async function route() {
   for (const [re, view] of routes) {
     const m = hash.match(re);
     if (m && re.source !== "^#\\/login$") {
-      const active = hash.startsWith("#/happy") ? "happy" : hash.startsWith("#/dash") ? "dash" : hash.startsWith("#/assess/new") ? "new"
+      const active = hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/org") ? "org" : hash.startsWith("#/happy") ? "happy" : hash.startsWith("#/dash") ? "dash" : hash.startsWith("#/assess/new") ? "new"
         : hash === "#/employee/" + ctx.me.employee_id ? "profile" : hash.startsWith("#/assess") ? "assessments" : "";
       const main = shell(active);
       bindLang(root);

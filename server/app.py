@@ -20,6 +20,8 @@ import access  # noqa: E402
 import analytics  # noqa: E402
 import assessments  # noqa: E402
 import growth  # noqa: E402
+import orgchart  # noqa: E402
+import settings  # noqa: E402
 import questionnaire as qn  # noqa: E402
 from db import LANGS, ROOT, connect, init_schema, now, one, rows  # noqa: E402
 
@@ -139,7 +141,9 @@ def i18n(con, user, q, body, args):
 def meta(con, user, q, body, args):
     return {
         "outlets": rows(con, "SELECT id, code, name, country_code, is_hq FROM outlets WHERE active = 1 ORDER BY is_hq DESC, name"),
-        "departments": rows(con, "SELECT id, code FROM departments WHERE active = 1 ORDER BY code"),
+        "anonymous_groups": sorted(settings.anonymous_groups(con)),
+        "departments": rows(con, """SELECT id, code, kind, parent_id FROM departments
+                                    WHERE active = 1 AND kind != 'COMPANY' ORDER BY seq, code"""),
         "positions": rows(con, "SELECT * FROM positions ORDER BY rank, code"),
         "countries": [r["code"] for r in rows(con, "SELECT code FROM countries ORDER BY code")],
         "reviewer_types": qn.REVIEWER_TYPES,
@@ -204,7 +208,42 @@ def employee(con, user, q, body, args):
     e["growth_visible"] = access.in_scope(hscope, eid)
     e["pipeline"] = rows(con, """SELECT p.*, c.year, c.period FROM talent_pipeline p JOIN review_cycles c ON c.id = p.cycle_id
                                  WHERE p.employee_id = ? ORDER BY c.start_date DESC""", (eid,))
+    e["org"] = orgchart.person(con, eid)
     return e
+
+
+# ---------------------------------------------------------------- admin settings
+@route("GET", "/api/settings")
+def get_settings(con, user, q, body, args):
+    s = settings.all_settings(con)
+    return {"anonymous": {g: s["anon." + g] == "1" for g in settings.ANON_GROUPS},
+            "can_edit": user["role"] in settings.ADMIN_ROLES}
+
+
+@route("PUT", "/api/settings")
+def put_settings(con, user, q, body, args):
+    if user["role"] not in settings.ADMIN_ROLES:
+        raise HttpError(403, "forbidden")
+    vals = {"anon." + g: v for g, v in (body.get("anonymous") or {}).items()}
+    bad = settings.update(con, user["id"], vals)
+    if bad:
+        raise HttpError(400, "invalid", {"keys": bad})
+    return get_settings(con, user, q, body, args)
+
+
+# ---------------------------------------------------------------- Org Chart module (visible to every signed-in user)
+@route("GET", "/api/org/chart")
+def org_chart(con, user, q, body, args):
+    return orgchart.chart(con)
+
+
+@route("GET", "/api/org/people/:id")
+def org_person(con, user, q, body, args):
+    p = orgchart.person(con, int(args["id"]))
+    if not p:
+        raise HttpError(404, "not_found")
+    p["can_open_profile"] = access.in_scope(access.scope_employee_ids(con, user), p["id"])
+    return p
 
 
 @route("GET", "/api/employees/:id/360")
@@ -249,8 +288,9 @@ def list_assessments(con, user, q, body, args):
         JOIN outlets o ON o.id = a.outlet_id JOIN departments d ON d.id = a.department_id
         LEFT JOIN talent_scores t ON t.assessment_id = a.id LEFT JOIN nine_box_results n ON n.assessment_id = a.id
         WHERE %s ORDER BY a.submitted_at DESC, a.id DESC LIMIT %d""" % (where, limit), params)
+    anon = settings.anonymous_groups(con)
     for a in data:
-        if access.hide_reviewer(user, a):
+        if access.hide_reviewer(user, a, anon):
             a["reviewer_name"] = None
             a["reviewer_employee_id"] = None
     return data
@@ -263,7 +303,7 @@ def get_assessment(con, user, q, body, args):
         raise HttpError(404, "not_found")
     if not access.can_view_assessment(con, user, a):
         raise HttpError(403, "forbidden")
-    if access.hide_reviewer(user, a):
+    if access.hide_reviewer(user, a, settings.anonymous_groups(con)):
         a["reviewer_name"] = None
         a["reviewer_employee_id"] = None
     if a.get("growth") and not access.in_scope(access.happiness_scope(con, user), a["employee_id"]):

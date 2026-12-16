@@ -11,9 +11,16 @@ CREATE TABLE IF NOT EXISTS countries (
     code            TEXT PRIMARY KEY            -- ISO code, label = translations 'country.<code>'
 );
 
+-- Org units (company, departments, sub-departments) are owned by the Org Chart module
+-- (server/orgchart.py, master data in org/org_chart.json). Other modules read them.
 CREATE TABLE IF NOT EXISTS departments (
     id              INTEGER PRIMARY KEY,
     code            TEXT NOT NULL UNIQUE,       -- label = 'department.<code>'
+    kind            TEXT NOT NULL DEFAULT 'DEPARTMENT' CHECK (kind IN ('COMPANY','DEPARTMENT','SUB_DEPARTMENT')),
+    parent_id       INTEGER REFERENCES departments(id),
+    head_employee_id INTEGER,                   -- employees(id); no FK because of creation order
+    tone            TEXT,                       -- brand colour name for the chart
+    seq             INTEGER NOT NULL DEFAULT 0,
     active          INTEGER NOT NULL DEFAULT 1
 );
 
@@ -290,4 +297,34 @@ CREATE TABLE IF NOT EXISTS growth_skills (
     assessment_id   INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
     skill_code      TEXT NOT NULL,              -- "Additional skills I want to develop" (max 5)
     PRIMARY KEY (assessment_id, skill_code)
+);
+
+-- ---------------------------------------------------------------- org chart: functions and responsibilities
+CREATE TABLE IF NOT EXISTS org_functions (
+    id              INTEGER PRIMARY KEY,
+    unit_id         INTEGER NOT NULL REFERENCES departments(id),
+    code            TEXT NOT NULL,              -- label = 'orgfn.<code>'
+    seq             INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (unit_id, code)
+);
+CREATE TABLE IF NOT EXISTS org_assignments (
+    function_id     INTEGER NOT NULL REFERENCES org_functions(id) ON DELETE CASCADE,
+    slot            TEXT NOT NULL CHECK (slot IN ('IN_CHARGE','SECOND','SUCCESSOR')),
+    seq             INTEGER NOT NULL DEFAULT 0,
+    employee_id     INTEGER REFERENCES employees(id),
+    position_code   TEXT REFERENCES positions(code),   -- when the chart names a role, not a person (e.g. MOD)
+    CHECK (employee_id IS NOT NULL OR position_code IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS ix_org_assign_emp ON org_assignments(employee_id);
+CREATE TABLE IF NOT EXISTS org_meta (
+    key             TEXT PRIMARY KEY,
+    value           TEXT
+);
+
+-- ---------------------------------------------------------------- admin settings (key/value)
+CREATE TABLE IF NOT EXISTS app_settings (
+    key                 TEXT PRIMARY KEY,
+    value               TEXT NOT NULL,
+    updated_by_user_id  INTEGER REFERENCES users(id),
+    updated_at          TEXT
 );

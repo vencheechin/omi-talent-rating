@@ -120,11 +120,13 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
         WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED'
         ORDER BY CASE a.reviewer_type WHEN 'SELF' THEN 1 WHEN 'MANAGER' THEN 2 WHEN 'PEER' THEN 3 ELSE 4 END, a.id""",
               (employee_id, cycle_id))
+    import settings
+    anon_groups = settings.anonymous_groups(con)
     counters, raters = {}, []
     for a in ax:
         g = a["reviewer_type"]
         counters[g] = counters.get(g, 0) + 1
-        anonymous = subject_view and g in ("PEER", "DIRECT_REPORT")
+        anonymous = subject_view and g in anon_groups
         raters.append({
             "assessment_id": a["id"], "group": g, "index": counters[g],
             "name": None if anonymous else a["reviewer_name"],

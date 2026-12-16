@@ -75,6 +75,34 @@ browser, so two people do not see each other's entries. Add `?reset` to the addr
 Rebuild after any change with `python3 tools/build_pages.py`, then commit `docs/`.
 For a shared database, run `server/app.py` on a cloud host instead (see "Cloud / database ready").
 
+## Org Chart module (standalone)
+`server/orgchart.py` owns organisation structure; every other module reads it through its helpers
+(`downline`, `direct_reports`, `chain`, `unit_and_below`, `responsibilities`, `chart`).
+- **Master data:** `org/org_chart.json`, transcribed from *OMI Group Org Chart 020226.pdf* (chart dated 15 Oct 2025).
+  It holds 22 people, 9 departments, 9 sub-departments and 62 functions, each with In-Charge / 2nd In-Charge / Successor.
+  Edit the file, then re-import with `python3 server/orgchart.py --db data/omi.db`.
+- **Screens:** *Org Chart* menu (everyone): Structure, People (reporting line, reports, responsibilities) and Coverage
+  (functions with no 2nd In-Charge, unassigned functions, how many functions each person carries).
+- **Used by:** talent scope (Manager = downline, Department Manager = own department **including sub-departments**),
+  Personal Happiness scope (direct reports), reviewer types, profiles ("Position in organisation").
+- **Real vs demo:** HQ people come from the chart and have **no generated ratings**. Outlet teams (OIC, Supervisor,
+  MOD, FOH, BOH at OMI 380 / Chatswood / Chadstone / Canberra) are fictional demo people. OICs report to Ray (COO).
+
+### Org chart items for HQ to confirm
+1. **Reporting lines** marked `"derived": true` were not drawn on the chart and were worked out from who is in charge
+   of what (e.g. Kun and Ivy → Aggie Ye; Kenny and Vannie → Ivy; Hee → Billy). They are flagged in the app.
+2. **"Mod"** in the chart is treated as the *Manager on Duty* role, not a person.
+3. "Billy", "Colin", "Aggie" and "Teo" in function boxes are assumed to be Billy Thong, Colin Lau, Aggie Ye and the IT head Teo.
+4. Matcha Bar has no one named. Strategy and Retail Ops functions have no one named, so they fall to the department head.
+5. System roles: Ven Chin = CEO, Ray = COO, department heads = Department Manager, people with reports = Manager.
+   No one is assigned the DIC role yet.
+
+## Admin settings: reviewer names
+*Settings* (CEO / COO) chooses, for **Same level (Peer)**, **Subordinate** and **Superior (Manager)** reviews, whether
+the person being reviewed sees the reviewer's name or "Anonymous". Defaults: peers and subordinates anonymous,
+superior named. The change applies at once, to past and new reviews. Managers and HQ with access always see names.
+Reviewers see a note on the form telling them whether their name will be shown.
+
 ## 360° assessment
 Every employee profile has a **360° view** (`#/360/<id>`) comparing Self, Manager, Peer and Subordinate
 (Direct Report) ratings for one cycle:

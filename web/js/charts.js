@@ -13,7 +13,7 @@ export function lineChart(series, x, { min = 1, max = 5, height = 220, refLines 
   const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}" class="gl"/>
     <text x="${L - 6}" y="${py(v) + 4}" class="ax" text-anchor="end">${v}</text>`).join("");
   const refs = refLines.map((v) => `<line x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}" class="ref"/>
-    <text x="${W - R}" y="${py(v) - 3}" class="ax ref-t" text-anchor="end">${v.toFixed(2)}</text>`).join("");
+    <text x="${W - R}" y="${py(v) - 3}" class="ax ref-t" text-anchor="end">${v.toFixed(1)}</text>`).join("");
   const step = Math.ceil(x.length / 8);
   const xs = x.map((l, i) => (i % step === 0 || i === x.length - 1)
     ? `<text x="${px(i)}" y="${H - 8}" class="ax" text-anchor="middle">${esc(l)}</text>` : "").join("");

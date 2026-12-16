@@ -5,11 +5,11 @@ import random
 import analytics
 import assessments
 import growth
+import orgchart
 import questionnaire as qn
 from db import rows
 
 COUNTRIES = ["AU"]
-DEPARTMENTS = ["MANAGEMENT", "OPERATIONS", "SERVICE", "KITCHEN", "HR", "FINANCE", "TRAINING", "MARKETING"]
 OUTLETS = [  # code, name, country, is_hq
     ("HQ", "OMI HQ", "AU", 1),
     ("AU01", "OMI 380", "AU", 0), ("AU02", "OMI Chatswood", "AU", 0),
@@ -44,26 +44,17 @@ def run(con, rng_seed=7):
 
     for c in COUNTRIES:
         con.execute("INSERT OR IGNORE INTO countries(code) VALUES (?)", (c,))
-    dept = {}
-    for d in DEPARTMENTS:
-        dept[d] = con.execute("INSERT INTO departments(code) VALUES (?)", (d,)).lastrowid
     outlet = {}
     for code, nm, cc, hq in OUTLETS:
         outlet[code] = con.execute("INSERT INTO outlets(code, name, country_code, is_hq) VALUES (?,?,?,?)",
                                    (code, nm, cc, hq)).lastrowid
+
+    # Real organisation (HQ) from the Org Chart module. These people get NO generated ratings:
+    # demo scores are only created for the fictional outlet teams below (and Albus).
+    keys = orgchart.import_chart(con, orgchart.load_file(), outlet["HQ"])
+    dept = {r["code"]: r["id"] for r in rows(con, "SELECT id, code FROM departments")}
     counter = [0]
     people = []   # (emp_id, role, traits)
-
-    def emp(outlet_code, dept_code, pos, manager, role, archetype=None, full_name=None):
-        counter[0] += 1
-        eid = con.execute("""INSERT INTO employees(employee_no, full_name, outlet_id, department_id, position_code,
-                             manager_id, hire_date) VALUES (?,?,?,?,?,?,?)""",
-                          ("E%04d" % counter[0], full_name or name(), outlet[outlet_code], dept[dept_code], pos, manager,
-                           "%d-%02d-01" % (rng.randint(2015, 2024), rng.randint(1, 12)))).lastrowid
-        uid = con.execute("INSERT INTO users(employee_id, role) VALUES (?,?)", (eid, role)).lastrowid
-        people.append({"id": eid, "uid": uid, "pos": pos, "manager": manager, "traits": traits(archetype),
-                       "named": bool(full_name)})
-        return eid, uid
 
     def traits(arch):
         base = {"core": (4.6, 4.6, 4.6), "risk": (2.6, 3.6, 4.6), "seed": (4.5, 4.4, 2.8),
@@ -75,45 +66,45 @@ def run(con, rng_seed=7):
         return {"m": base[0], "p": base[1], "a": base[2], "drift": drift,
                 "self": {"M": g, "P": g, "A": g, "L": g, "AM": g}, "sub": rng.gauss(-0.05, 0.25), "items": {}}
 
-    ceo, ceo_u = emp("HQ", "MANAGEMENT", "EXECUTIVE", None, "CEO")
-    coo, coo_u = emp("HQ", "MANAGEMENT", "EXECUTIVE", ceo, "COO", "core")
-    dic_sg, dic_sg_u = emp("HQ", "OPERATIONS", "DIC", coo, "DIC", "core")
-    dic_int, dic_int_u = emp("HQ", "OPERATIONS", "DIC", coo, "DIC")
-    for o in ("AU01", "AU02"):
-        con.execute("INSERT INTO user_scopes VALUES (?, 'OUTLET', ?)", (dic_sg_u, outlet[o]))
-    for o in ("AU03", "AU04"):
-        con.execute("INSERT INTO user_scopes VALUES (?, 'OUTLET', ?)", (dic_int_u, outlet[o]))
-    for d in ("OPERATIONS", "TRAINING"):
-        con.execute("INSERT INTO user_scopes VALUES (?, 'DEPARTMENT', ?)", (dic_sg_u, dept[d]))
+    for key, eid in keys.items():
+        e = rows(con, "SELECT e.manager_id, e.position_code, u.id AS uid FROM employees e JOIN users u ON u.employee_id = e.id "
+                      "WHERE e.id = ?", (eid,))[0]
+        people.append({"id": eid, "uid": e["uid"], "pos": e["position_code"], "manager": e["manager_id"],
+                       "traits": traits(None), "named": True, "real": True})
+    ray = keys["RAY"]
+    coo_u = next(p["uid"] for p in people if p["id"] == ray)
 
-    for d in ("HR", "FINANCE", "TRAINING", "MARKETING"):
-        mgr, _ = emp("HQ", d, "HQ_MANAGER", coo, "DEPT_MANAGER")
-        for _ in range(rng.randint(2, 3)):
-            emp("HQ", d, "HQ_STAFF", mgr, "EMPLOYEE")
+    def emp(outlet_code, dept_code, pos, manager, role, archetype=None, full_name=None):
+        counter[0] += 1
+        eid = con.execute("""INSERT INTO employees(employee_no, full_name, outlet_id, department_id, position_code,
+                             manager_id, hire_date) VALUES (?,?,?,?,?,?,?)""",
+                          ("D%04d" % counter[0], full_name or name(), outlet[outlet_code], dept[dept_code], pos, manager,
+                           "%d-%02d-01" % (rng.randint(2015, 2024), rng.randint(1, 12)))).lastrowid
+        uid = con.execute("INSERT INTO users(employee_id, role) VALUES (?,?)", (eid, role)).lastrowid
+        people.append({"id": eid, "uid": uid, "pos": pos, "manager": manager, "traits": traits(archetype),
+                       "named": bool(full_name), "real": False})
+        return eid, uid
 
-    # Named test chain at OMI 380: Ven (Area Manager) -> Ray (OIC) -> Albus (Supervisor) -> FOH team
-    areas = [(dic_sg, ["AU01", "AU02", "AU03", "AU04"])]
-    for ai, (dic, outs) in enumerate(areas):
-        am, _ = emp("HQ", "OPERATIONS", "AREA_MANAGER", dic, "MANAGER", rng.choice([None, "core"]),
-                    full_name="Ven" if ai == 0 else None)
-        for o in outs:
-            named = o == "AU01"
-            oic, _ = emp(o, "OPERATIONS", "OIC", am, "MANAGER", full_name="Ray" if named else None)
-            sup, _ = emp(o, "OPERATIONS", "SUPERVISOR", oic, "MANAGER" if named else "EMPLOYEE",
-                         full_name="Albus" if named else None)
-            if named:
-                # Albus: others see strong Ability but weaker Mindset; Albus sees the opposite
-                t = people[-1]["traits"]
-                t.update({"m": 3.4, "p": 3.8, "a": 4.5, "drift": 0.0,
-                          "self": {"M": 1.25, "P": 0.75, "A": -0.85, "L": 0.2, "AM": 0},
-                          "sub": -0.1, "items": {("DIRECT_REPORT", "M4"): -0.6, ("DIRECT_REPORT", "M5"): -0.7}})
-            emp(o, "OPERATIONS", "MOD", oic, "EMPLOYEE")
-            for i in range(4):
-                emp(o, "SERVICE", "FOH", sup if named else oic, "EMPLOYEE",
-                    rng.choice(["core", "risk", "seed", "weak", None, None, None, None, None]))
-            for i in range(3):
-                emp(o, "KITCHEN", "BOH", oic, "EMPLOYEE",
-                    rng.choice(["core", "risk", "seed", None, None, None, None]))
+    # Fictional demo outlet teams (the org chart lists HQ functions only). OICs report to the COO
+    # (Retail Ops: PIC Management). Named demo person: Albus, Supervisor at OMI 380.
+    for o in ("AU01", "AU02", "AU03", "AU04"):
+        named = o == "AU01"
+        oic, _ = emp(o, "RETAIL_OPS", "OIC", ray, "MANAGER", rng.choice([None, "core"]))
+        sup, _ = emp(o, "RETAIL_OPS", "SUPERVISOR", oic, "MANAGER" if named else "EMPLOYEE",
+                     full_name="Albus" if named else None)
+        if named:
+            # Albus: others see strong Ability but weaker Mindset; Albus sees the opposite
+            t = people[-1]["traits"]
+            t.update({"m": 3.4, "p": 3.8, "a": 4.5, "drift": 0.0,
+                      "self": {"M": 1.25, "P": 0.75, "A": -0.85, "L": 0.2, "AM": 0},
+                      "sub": -0.1, "items": {("DIRECT_REPORT", "M4"): -0.6, ("DIRECT_REPORT", "M5"): -0.7}})
+        emp(o, "RETAIL_OPS", "MOD", oic, "EMPLOYEE")
+        for i in range(4):
+            emp(o, "RETAIL_OPS", "FOH", sup if named else oic, "EMPLOYEE",
+                rng.choice(["core", "risk", "seed", "weak", None, None, None, None, None]))
+        for i in range(3):
+            emp(o, "RETAIL_OPS", "BOH", oic, "EMPLOYEE",
+                rng.choice(["core", "risk", "seed", None, None, None, None]))
 
     # ---- assessments
     pos_rows = {p["code"]: p for p in rows(con, "SELECT * FROM positions")}
@@ -202,7 +193,7 @@ def run(con, rng_seed=7):
         end = rows(con, "SELECT end_date FROM review_cycles WHERE id = ?", (cycle_id,))[0]["end_date"]
         last = step == len(CYCLES) - 1
         for p in people:
-            if p["manager"] is None:
+            if p["manager"] is None or p["real"]:
                 continue
             if last and not p["named"] and rng.random() < 0.12:
                 continue   # still pending in the current cycle
@@ -223,7 +214,7 @@ def run(con, rng_seed=7):
                 assessments.save(con, payload("SELF"), p["id"], p["uid"], end + "T08:00:00Z", refresh=False)
             if step >= len(CYCLES) - 2:
                 # full 360 in the last two cycles: self (above), up to 3 peers, up to 4 subordinates
-                peers = [x for x in reports_of.get(p["manager"], []) if x["id"] != p["id"]]
+                peers = [x for x in reports_of.get(p["manager"], []) if x["id"] != p["id"] and not x["real"]]
                 for x in rng.sample(peers, min(3, len(peers))):
                     assessments.save(con, payload("PEER"), x["id"], x["uid"], end + "T10:00:00Z", refresh=False)
                 subs = reports_of.get(p["id"], [])
@@ -238,7 +229,7 @@ def run(con, rng_seed=7):
         res = {r["employee_id"]: r for r in rows(con, "SELECT * FROM v_official_results WHERE cycle_id = ?", (cycle_id,))}
         for p in people:
             r = res.get(p["id"])
-            if not r:
+            if not r or p["real"]:
                 continue
             pos = emp_rows[p["id"]]["position_code"]
             if pos in nominate and r["box_code"] in ("CORE_TALENT", "POTENTIAL_STOCK", "MAIN_FORCE"):

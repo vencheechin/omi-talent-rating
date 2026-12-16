@@ -29,7 +29,7 @@
     py = await loadPyodide({ indexURL: PYODIDE });
     await py.loadPackage("sqlite3");
     const FS = py.FS;
-    for (const dir of ["/omi", "/omi/server", "/omi/i18n", "/omi/data"]) { try { FS.mkdir(dir); } catch (e) { /* exists */ } }
+    for (const dir of ["/omi", "/omi/server", "/omi/i18n", "/omi/org", "/omi/data"]) { try { FS.mkdir(dir); } catch (e) { /* exists */ } }
     for (const [path, text] of Object.entries(bundle.files)) FS.writeFile("/omi/" + path, text);
 
     if (location.search.includes("reset")) { await idbPut("db", null); history.replaceState(null, "", location.pathname + location.hash); }

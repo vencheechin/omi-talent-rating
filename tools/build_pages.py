@@ -20,7 +20,7 @@ shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, "web"), OUT)
 
 bundle = {}
-for d, exts in (("server", (".py", ".sql")), ("i18n", (".json",))):
+for d, exts in (("server", (".py", ".sql")), ("i18n", (".json",)), ("org", (".json",))):
     for name in sorted(os.listdir(os.path.join(ROOT, d))):
         if name.endswith(exts):
             with open(os.path.join(ROOT, d, name), encoding="utf-8") as f:

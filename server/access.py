@@ -7,6 +7,7 @@ DIC           granted departments and outlets
 COO           organisation-wide (read)
 CEO           full access
 """
+import orgchart
 from db import rows, one
 
 ALL_ACCESS = ("COO", "CEO")
@@ -19,15 +20,14 @@ def load_user(con, user_id):
         FROM users u JOIN employees e ON e.id = u.employee_id WHERE u.id = ?""", (user_id,))
 
 
-def _downline(con, emp_id):
+_downline = orgchart.downline   # reporting lines come from the Org Chart module
+
+
+def _units(con, unit_ids):
+    """Granted / own departments include their sub-departments (Org Chart hierarchy)."""
     out = set()
-    frontier = [emp_id]
-    while frontier:
-        q = ",".join("?" * len(frontier))
-        kids = [r["id"] for r in rows(con, "SELECT id FROM employees WHERE manager_id IN (%s)" % q, frontier)]
-        kids = [k for k in kids if k not in out]
-        out.update(kids)
-        frontier = kids
+    for d in unit_ids:
+        out |= orgchart.unit_and_below(con, d)
     return out
 
 
@@ -45,8 +45,7 @@ def scope_employee_ids(con, user):
     outlets = {g["scope_id"] for g in grants if g["scope_type"] == "OUTLET"}
     if role == "DEPT_MANAGER":
         depts.add(user["department_id"])
-    for d in depts:
-        ids |= {r["id"] for r in rows(con, "SELECT id FROM employees WHERE department_id = ?", (d,))}
+    ids |= orgchart.employees_in_units(con, _units(con, depts))
     for o in outlets:
         ids |= {r["id"] for r in rows(con, "SELECT id FROM employees WHERE outlet_id = ?", (o,))}
     return ids
@@ -76,12 +75,11 @@ def happiness_scope(con, user):
     ids = {user["employee_id"]}
     if role == "EMPLOYEE":
         return ids
-    ids |= {r["id"] for r in rows(con, "SELECT id FROM employees WHERE manager_id = ?", (user["employee_id"],))}
+    ids |= orgchart.direct_reports(con, user["employee_id"])
     if role in ("DEPT_MANAGER", "DIC"):
         depts = {user["department_id"]} | {g["scope_id"] for g in rows(
             con, "SELECT scope_id FROM user_scopes WHERE user_id = ? AND scope_type = 'DEPARTMENT'", (user["id"],))}
-        for d in depts:
-            ids |= {r["id"] for r in rows(con, "SELECT id FROM employees WHERE department_id = ?", (d,))}
+        ids |= orgchart.employees_in_units(con, _units(con, depts))
     return ids
 
 
@@ -123,6 +121,7 @@ def can_view_assessment(con, user, a, scope=None):
     return in_scope(scope, a["employee_id"])
 
 
-def hide_reviewer(user, a):
-    """Peer and upward reviews are anonymous to the person being reviewed."""
-    return a["employee_id"] == user["employee_id"] and a["reviewer_type"] in ("PEER", "DIRECT_REPORT")
+def hide_reviewer(user, a, anon_groups):
+    """The person being reviewed sees the reviewer's name only for groups the admin set to "named"
+    (settings.anonymous_groups). Everyone else with access sees names."""
+    return a["employee_id"] == user["employee_id"] and a["reviewer_type"] in anon_groups

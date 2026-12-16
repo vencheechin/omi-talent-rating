@@ -3,6 +3,7 @@ import { t } from "../i18n.js";
 import { get } from "../api.js";
 import { esc, fmt, boxChip, cycleLabel, levelChip, levelOf } from "../ui.js";
 import { growthPanel } from "./happiness.js";
+import { orgPanel } from "./org.js";
 import { lineChart } from "../charts.js";
 
 export async function renderProfile(main, [id]) {
@@ -31,6 +32,7 @@ export async function renderProfile(main, [id]) {
           `<li>${esc(cycleLabel(p))}: ${esc(t("prole." + p.target_role))} · ${esc(t("readiness." + p.readiness))}</li>`).join("")}</ul>` : ""}
       </section>
     </div>
+    ${orgPanel(e.org)}
     ${growthPanel(e.growth, e.growth_visible)}
     <section class="card"><h2>${esc(t("profile.assessments"))}</h2>
       ${list.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.cycle"))}</th><th>${esc(t("common.reviewer_type"))}</th>

@@ -122,8 +122,10 @@ function renderQuestions(main, ctx) {
   main.querySelector("#qs").innerHTML = `
     <section class="card">
       <h2><span class="step">2</span>${esc(t("setup.step2"))} <span class="progress" id="prog">${esc(t("form.progress", { done, total }))}</span></h2>
-      ${secs.map((s) => `<fieldset class="sec sec-${s.code.toLowerCase()}">
-        <legend><small>${esc(t("section.letter." + s.code))}</small>${esc(t("section." + s.code))}</legend>
+      ${state.reviewer_type && state.reviewer_type !== "SELF" ? `<p class="anon-note ${meta.anonymous_groups.includes(state.reviewer_type) ? "anon" : "named"}">
+        ${esc(t(meta.anonymous_groups.includes(state.reviewer_type) ? "form.anon_yes" : "form.anon_no"))}</p>` : ""}
+      ${secs.map((s, i) => `<fieldset class="sec sec-${s.code.toLowerCase()}">
+        <legend class="sec-title">${i + 1}. ${esc(t("section." + s.code))}</legend>
         ${scaleGuide}
         ${s.rule === "OIC_OR_ABOVE" ? `<p class="cond">${esc(t("form.shown_oic"))}</p>` : ""}
         ${s.rule === "AREA_MANAGER" ? `<p class="cond">${esc(t("form.shown_am"))}</p>` : ""}
