@@ -107,6 +107,14 @@ function renderQuestions(main, ctx) {
     return `<div class="rate-btns" role="radiogroup" id="q_${q}" aria-labelledby="ql_${q}"${state.errors["q." + q] ? ' aria-invalid="true"' : ""}>
       <div class="rb-scale">${SCALE.map(btn).join("")}</div>${btn("NO")}</div>`;
   };
+  // Mindset / Passion / Ability: HQ's High-Medium-Low criteria. Other sections: the generic 1-5 guide.
+  const CRIT = ["MINDSET", "PASSION", "ABILITY"];
+  const LV = [["HIGH", "5"], ["MEDIUM", "4"], ["LOW", "1"]];
+  const critGuide = (code) => `<div class="how crit"><p>${esc(t("crit.how"))}</p>
+      <div class="crit-grid">${LV.map(([lv, key]) => `<div class="crit-col crit-${lv}">
+        <h4><span class="rb-key rb-${key}">${esc(t("crit.score." + lv))}</span>${esc(t("crit." + lv))} · ${esc(t(`crit.${code}.${lv}.title`))}</h4>
+        <ul>${t(`crit.${code}.${lv}.items`).split("|").map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
+  const guideFor = (code) => (CRIT.includes(code) ? critGuide(code) : scaleGuide);
   const scaleGuide = `<div class="how"><p>${esc(t("form.how_to_rate"))}</p>
       <ol class="how-scale">${["1", "2", "3", "4", "5", "NO"].map((c) => `<li><b class="rb-key rb-${c}">${c === "NO" ? esc(t("rating.short.NO")) : c}</b>
         ${esc(t("rating." + c).replace(/^[^—]*—\s*/, ""))}</li>`).join("")}</ol></div>`;
@@ -126,7 +134,7 @@ function renderQuestions(main, ctx) {
         ${esc(t(meta.anonymous_groups.includes(state.reviewer_type) ? "form.anon_yes" : "form.anon_no"))}</p>` : ""}
       ${secs.map((s, i) => `<fieldset class="sec sec-${s.code.toLowerCase()}">
         <legend class="sec-title">${i + 1}. ${esc(t("section." + s.code))}</legend>
-        ${scaleGuide}
+        ${guideFor(s.code)}
         ${s.rule === "OIC_OR_ABOVE" ? `<p class="cond">${esc(t("form.shown_oic"))}</p>` : ""}
         ${s.rule === "AREA_MANAGER" ? `<p class="cond">${esc(t("form.shown_am"))}</p>` : ""}
         ${s.questions.map((q) => `<div class="qrow${state.errors["q." + q] ? " has-err" : ""}">

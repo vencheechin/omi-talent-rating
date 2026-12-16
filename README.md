@@ -136,6 +136,15 @@ OMI 380: **Ven** (Area Manager) → **Ray** (OIC) → **Albus** (Supervisor) →
 (self, manager, 3 peers, 4 subordinates). She rates her Mindset well above how others see it (blind spots) and her
 Ability below (hidden strengths).
 
+## Rating guide
+Mindset, Passion and Ability each show HQ's High / Medium / Low criteria above their questions. The guide says
+5 = High, 3–4 = Medium, 1–2 = Low (`crit.*` keys in i18n). Leadership and Area Manager sections keep the generic 1–5 guide.
+**Confirm:** the scoring thresholds are unchanged (High ≥ 4.20, Medium 3.20–4.19, Low < 3.20), so someone rated
+all 3s averages 3.00 and is classified **Low**, although the guide describes a 3 as Medium.
+
+Fonts: English uses EB Garamond (loaded from the jsDelivr / Fontsource CDN), enlarged 112% so English letters
+match the visual size of Chinese characters. Chinese uses the system serif (Songti SC / Noto Serif SC).
+
 ## Items for HQ to confirm
 
 The finalised model in the specification is implemented unchanged. The specification does not state the
