@@ -2,7 +2,7 @@
 import { t } from "../i18n.js";
 import { get, post, del } from "../api.js";
 import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js";
-import { lineChart, stackedBars, heat } from "../charts.js";
+import { lineChart, stackedBars, heat, heatLegend } from "../charts.js";
 
 const TABS = ["distribution", "culture", "pipeline", "risk", "trend"];
 const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores" };
@@ -78,7 +78,7 @@ function culture(el, d) {
       ${d.groups.map((g) => row(groupLabel(d.by, g), g, dims)).join("")}</tbody></table></div>`;
   el.innerHTML = `<section class="card"><h2>${esc(t("dash.culture"))}</h2><p class="muted small">${esc(t("culture.subtitle"))}</p>
       ${table(d.dimensions)}
-      <div class="hm-legend"><span>≤2.5</span>${[2.5, 3.125, 3.75, 4.375, 5].map((v) => `<i class="hm-sw" ${heat(v)}></i>`).join("")}<span>5.0</span></div></section>
+      ${heatLegend()}</section>
     <section class="card"><h2>${esc(t("culture.more"))}</h2>${table(other)}</section>`;
 }
 

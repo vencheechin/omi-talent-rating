@@ -53,8 +53,18 @@ export function stackedBars(groups, boxes, { onClickGroup } = {}) {
 }
 
 /** Sequential colour for a 1–5 score (single hue, light → dark). */
+/** Traffic-light bands, same colours as the 1–5 rating buttons (red = low, green = high).
+ *  Band edges follow the talent thresholds: Low < 3.20, High >= 4.20. */
+export const HEAT_BANDS = [[0, 2.5], [2.5, 3.2], [3.2, 3.7], [3.7, 4.2], [4.2, 5.01]];
+export function heatBand(v) {
+  return HEAT_BANDS.findIndex(([lo, hi]) => v >= lo && v < hi) + 1 || 5;
+}
 export function heat(v) {
   if (v === null || v === undefined) return "";
-  const k = Math.max(0, Math.min(1, (v - 2.5) / 2.5));   // 2.5 → lightest, 5 → darkest
-  return `style="--k:${k.toFixed(3)}"${k > 0.6 ? " data-dark" : ""}`;
+  return `data-band="${heatBand(v)}"`;
+}
+export function heatLegend() {
+  const lab = (lo, hi, i) => (i === 0 ? `<${hi}` : i === HEAT_BANDS.length - 1 ? `≥${lo}` : `${lo}–${hi}`);
+  return `<div class="hm-legend">${HEAT_BANDS.map(([lo, hi], i) =>
+    `<span class="hm-key"><i class="hm-sw" data-band="${i + 1}"></i>${lab(lo.toFixed(1), hi.toFixed(1), i)}</span>`).join("")}</div>`;
 }

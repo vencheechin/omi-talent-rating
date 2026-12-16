@@ -2,7 +2,7 @@
 import { t } from "../i18n.js";
 import { get } from "../api.js";
 import { esc, fmt, options, cycleLabel } from "../ui.js";
-import { lineChart, heat } from "../charts.js";
+import { lineChart, heat, heatLegend } from "../charts.js";
 
 const TABS = ["heatmap", "trend", "interest", "mastery"];
 const st = { cycle: null, by: "department", grain: "Q", f: { outlet_id: "", department_id: "", position_code: "", country_code: "" } };
@@ -69,7 +69,7 @@ function heatmapView(el, d) {
     <div class="kpis">${W.map((w) => `<div class="kpi"><span>${esc(t("wealth." + w))}</span><b>${fmt(d.org.satisfaction[w])}</b>
       <small>${esc(t("h.priority"))} · ${esc(t("prio.HIGH"))} ${d.org.high_priority[w] ?? "–"}%</small></div>`).join("")}</div>
     <section class="card"><h2>${esc(t("hd.heat_title"))}</h2><p class="muted small">${esc(t("hd.heat_sub"))}</p>
-      ${table("satisfaction", (v) => `<td class="hm" ${heat(v)}>${fmt(v)}</td>`)}</section>
+      ${table("satisfaction", (v) => `<td class="hm" ${heat(v)}>${fmt(v)}</td>`)}${heatLegend()}</section>
     <div class="grid2 grid-wide">
       <section class="card"><h2>${esc(t("hd.progress"))}</h2>${table("progress", prog)}</section>
       <section class="card"><h2>${esc(t("hd.high_priority"))}</h2>${table("high_priority", (v) => `<td class="num">${v == null ? "–" : v + "%"}</td>`)}</section>
