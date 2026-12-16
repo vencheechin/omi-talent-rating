@@ -26,8 +26,52 @@ def connect(path):
     return con
 
 
+# Safe migrations: columns added after the first release. Existing databases get them on start-up;
+# nothing is dropped or rewritten, so assessment history is preserved.
+MIGRATIONS = [
+    ("users", "is_admin", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "perm_level", "TEXT NOT NULL DEFAULT 'EMPLOYEE'"),
+    ("users", "password_hash", "TEXT"),
+    ("users", "must_change_password", "INTEGER NOT NULL DEFAULT 0"),
+    ("review_cycles", "results_released", "INTEGER NOT NULL DEFAULT 0"),
+    ("review_cycles", "closed_at", "TEXT"),
+    ("reviewers", "assigned_by", "INTEGER"),
+    ("reviewers", "assigned_at", "TEXT"),
+    ("reviewers", "reminded_at", "TEXT"),
+    ("assessments", "questionnaire_version", "TEXT NOT NULL DEFAULT '2026.1'"),
+    ("assessments", "reopened_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("assessments", "updated_at", "TEXT"),
+    ("responses", "evidence_type", "TEXT"),
+    ("responses", "evidence_note", "TEXT"),
+    ("assessments", "superseded_by", "INTEGER"),
+    ("reviewers", "reopen_reason", "TEXT"),
+    ("reviewers", "reopened_by", "INTEGER"),
+    ("reviewers", "reopened_at", "TEXT"),
+    ("development_plans", "approval", "TEXT NOT NULL DEFAULT 'PROPOSED'"),
+]
+
+
+def migrate(con):
+    added = []
+    for table, col, ddl in MIGRATIONS:
+        have = {r[1] for r in con.execute("PRAGMA table_info(%s)" % table)}
+        if have and col not in have:
+            con.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, ddl))
+            added.append((table, col))
+    if ("users", "perm_level") in added:   # first upgrade: suggest a level from the organisation role
+        import perms
+        for role, level in perms.FROM_ROLE.items():
+            con.execute("UPDATE users SET perm_level = ? WHERE role = ?", (level, role))
+    con.execute("INSERT OR IGNORE INTO questionnaire_versions(version, status, note) VALUES ('2026.1', 'ACTIVE', "
+                "'1.0 universal (21) + 2.0 role sets + 3.0 growth (current approved set)')")
+    return added
+
+
 def init_schema(con):
     with open(os.path.join(HERE, "schema.sql"), encoding="utf-8") as f:
+        con.executescript(f.read())
+    migrate(con)
+    with open(os.path.join(HERE, "views.sql"), encoding="utf-8") as f:
         con.executescript(f.read())
     load_reference_data(con)
     load_translations(con)
@@ -61,6 +105,17 @@ def load_translations(con):
             data = json.load(f)
         con.executemany("INSERT INTO translations(lang, key, value) VALUES (?,?,?)",
                         [(lang, k, v) for k, v in data.items()])
+    # Question wording approved in the Admin Portal (question_changes) overrides the files, in order
+    for r in con.execute("""SELECT lang, question_code, new_text FROM question_changes WHERE status = 'APPROVED'
+                            ORDER BY decided_at, id""").fetchall():
+        con.execute("INSERT OR REPLACE INTO translations(lang, key, value) VALUES (?,?,?)",
+                    (r[0], "q." + r[1], r[2]))
+
+
+def current_version(con):
+    r = con.execute("SELECT version FROM questionnaire_versions WHERE status = 'ACTIVE' "
+                    "ORDER BY approved_at DESC, version DESC LIMIT 1").fetchone()
+    return r[0] if r else qn.VERSION
 
 
 def rows(con, sql, params=()):

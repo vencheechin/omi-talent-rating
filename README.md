@@ -1,21 +1,24 @@
-# OMI Talent Rating System — v1.0
+# OMI Talent Rating System — v3.0
 
 Responsive web app (desktop + mobile) for OMI talent assessments, scoring, Nine Box and HQ dashboards,
-in English and 简体中文 (Traditional Chinese was removed at HQ request; `i18n/zh-Hant.json` is kept but not loaded).
+in English and 简体中文 (Traditional Chinese was removed at HQ request; no `zh-Hant` dictionary).
 
 ## Run it
 
 Needs only Python 3.9+ (no packages, no build step).
 
 ```bash
-python3 server/app.py --port 8860 --db data/omi.db --seed
+python3 server/app.py --port 8860 --db data/omi.db --seed --demo
 ```
+
+`--demo` turns on the password-free account picker (one test account per permission level). Without it the app
+asks for employee number + password. Set a first (temporary) password with
+`python3 server/app.py --db data/omi.db --set-password OMI0001`; the person must change it at first sign-in.
 
 Open http://127.0.0.1:8860. `--seed` loads the real organisation from the org chart (OMI HQ plus OMI 380,
 OMI Chatswood, OMI Chadstone and OMI Canberra) **plus sample outlet teams**: fictional staff, every name tagged
 "(Demo)", with 2 years of sample quarterly assessments. Real people never get sample ratings.
-For go-live use `seed.run(con, demo_staff=False)`: the real organisation only, no ratings. Sign-in is a **demo account
-picker**. Replace `/api/demo-users` + `/api/login` with company SSO before real use.
+For go-live use `seed.run(con, demo_staff=False)`: the real organisation only, no ratings, and run without `--demo`.
 
 Tests: `python3 -m unittest discover -s tests`
 
@@ -26,11 +29,18 @@ Tests: `python3 -m unittest discover -s tests`
 | `server/schema.sql` | All tables (codes only, no display text) + analytics views |
 | `server/questionnaire.py` | Questions, sections, conditions, dropdown option codes |
 | `server/scoring.py` | Culture / talent scores, thresholds, Core Talent rule, Nine Box. Pure functions |
-| `server/access.py` | Role scope (Employee → CEO) |
+| `server/access.py` | Data scope (own downline / granted outlets; organisation-wide with `VIEW_ORG`) |
+| `server/perms.py` | 9 permission levels and their capabilities; per-person overrides |
+| `server/auth.py` | Passwords (PBKDF2), 12-hour sessions, sign-in throttling |
+| `server/audit.py` | Append-only audit log |
+| `server/router.py` | Route table + `need(cap)` server-side permission check |
+| `server/workflow.py` | Assignments, drafts, submit, reopen, results release, development plans, calibration, confidence |
+| `server/admin_api.py` | Every Admin Portal API (`/api/admin/...`), each permission-checked and scoped |
+| `server/views.sql` | Analytics views (rebuilt at every start-up) |
 | `server/assessments.py` | Validate, score, store; audit history |
 | `server/analytics.py` | The 5 dashboards + `dashboard_aggregations` snapshot |
 | `server/app.py` | JSON API (`/api/...`) + static web server |
-| `i18n/en.json`, `zh-Hans.json`, `zh-Hant.json` | **All** wording. Loaded into the `translations` table at start-up |
+| `i18n/en.json`, `zh-Hans.json` | **All** wording. Loaded into the `translations` table at start-up |
 | `web/` | Front end (vanilla JS modules, no framework, no build) |
 
 ### Language
@@ -107,9 +117,37 @@ so a browser never mixes an old and a new build.
 5. System roles: Ven Chin = CEO, Ray = COO, Aggie Ye = CMO (Chief Marketing Officer; system role Department Manager for Branding & Marketing), other department heads = Department Manager, people with reports = Manager.
    No one is assigned the DIC role yet.
 
+## V3.0: two portals (17 Dec 2026)
+
+**Admin Portal** (`#/admin`, sidebar): dashboard KPIs with filters, employee management (add / edit with history /
+CSV import), assessment cycles (dates, generate assignments, remind, reopen with reason, close, **release results**),
+all assessments, development follow-up, Nine-Box & calibration, 360 comparison by group with *n*, culture analytics
+("Insufficient data" below 3 people), talent analytics, happiness (aggregate only, groups under 5 hidden),
+HQ reports (CSV / Excel), questions (change → approval by a second person → new questionnaire version),
+read-only scoring rules, permissions, settings and audit log.
+
+**Employee Portal** (`#/me`, top bar): My Dashboard, My Assessments (assigned only), a step-by-step form
+(info → 1.0 → 2.0 → 3.0 Self only → review) with **drafts**, read-only after submit, evidence (type + note)
+required for ratings 1 and 5, no live Nine-Box; history showing released results only; private happiness and
+growth journey; **My Team** for anyone with direct reports (recommend development, propose a Nine-Box box).
+
+**Permission levels** (`server/perms.py`): Super Admin, HQ Admin/HR, CEO, COO, CMO, DIC, Area Manager, OIC,
+Employee. Admin Portal by default: Super Admin, HQ Admin, CEO, COO. Every capability can be granted or removed
+per person in *Permissions* (with a reason; audited; you cannot remove your own permission rights; only a Super Admin
+grants Super Admin). Levels of org-chart people come from `"level"` / `"grant"` in `org/org_chart.json`
+(first import only; after that, change them in the app).
+
+**Results release.** Until HQ releases a cycle, nobody without organisation-wide access sees scores or feedback
+from it. **Calibration** never overwrites: the system box, the manager's proposed box and the final box are stored
+separately with who / when / why. **Confidence** (High / Medium / Low) is *provisional*: completeness,
+observability, evidence, reviewer agreement and calibration, equally weighted, until HQ approves a method.
+Reminders are in-app only (no email yet).
+
+Acceptance tests 1–16: `tests/test_v3_acceptance.py` (one account per level, all through the real API).
+
 ## Admin settings: reviewer names
-**Admins** (can change Settings): Ven Chin, Teo and Ray, set by `"admin": true` in `org/org_chart.json`.
-*Settings* (CEO / COO) chooses, for **Same level (Peer)**, **Subordinate** and **Superior (Manager)** reviews, whether
+Who can change Settings is the `MANAGE_SETTINGS` capability (see Permissions).
+*Settings* chooses, for **Same level (Peer)**, **Subordinate** and **Superior (Manager)** reviews, whether
 the person being reviewed sees the reviewer's name or "Anonymous". Defaults: peers and subordinates anonymous,
 superior named. The change applies at once, to past and new reviews. Managers and HQ with access always see names.
 Reviewers see a note on the form telling them whether their name will be shown.
@@ -202,6 +240,10 @@ items below. Each one is a single setting in `server/scoring.py` (marked `CONFIR
    High Risk and Talent Pipeline dashboards (tables `turnover_risk`, `talent_pipeline`).
 7. **Chinese names of the Nine Box boxes** (核心人才, 潜力股, 幼苗, 主力军, 可靠成员, 学习者, 高风险人才,
    打卡族, 错配人才) should be checked against OMI's own Chinese terms.
+8. **V3.0 questionnaire.** The amendment refers to an approved 26-question V3.0 questionnaire that has not been
+   supplied. The current 21 universal questions are kept unchanged (version 2026.1); new wording goes through
+   *Questions* → approval → new version.
+9. **Confidence method** (above) is provisional.
 
 ## Branding
 Colours and fonts follow the OMI Branding Style Guide (05 Oct 2026 edition): Cream, Navy, Olive,

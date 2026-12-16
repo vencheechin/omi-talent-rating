@@ -1,36 +1,49 @@
 // App shell: router, top bar, language switcher, session.
-import * as i18n from "./i18n.js?v=9c8f8f932e26";
-import { t } from "./i18n.js?v=9c8f8f932e26";
-import { get, post, put, setToken, hasToken } from "./api.js?v=9c8f8f932e26";
-import { esc, errMsg, roleLabel } from "./ui.js?v=9c8f8f932e26";
-import { renderLogin } from "./views/login.js?v=9c8f8f932e26";
-import { renderList, renderReport } from "./views/assessments.js?v=9c8f8f932e26";
-import { renderForm } from "./views/assess.js?v=9c8f8f932e26";
-import { renderDashboard } from "./views/dashboards.js?v=9c8f8f932e26";
-import { renderProfile } from "./views/profile.js?v=9c8f8f932e26";
-import { renderThreeSixty } from "./views/threesixty.js?v=9c8f8f932e26";
-import { renderHappiness } from "./views/happiness.js?v=9c8f8f932e26";
-import { renderOrg } from "./views/org.js?v=9c8f8f932e26";
-import { renderSettings } from "./views/settings.js?v=9c8f8f932e26";
+import * as i18n from "./i18n.js?v=2eb1fec72ff3";
+import { t } from "./i18n.js?v=2eb1fec72ff3";
+import { get, post, put, setToken, hasToken } from "./api.js?v=2eb1fec72ff3";
+import { esc, errMsg } from "./ui.js?v=2eb1fec72ff3";
+import { renderLogin } from "./views/login.js?v=2eb1fec72ff3";
+import { renderList, renderReport } from "./views/assessments.js?v=2eb1fec72ff3";
+import { renderDashboard } from "./views/dashboards.js?v=2eb1fec72ff3";
+import { renderProfile } from "./views/profile.js?v=2eb1fec72ff3";
+import { renderThreeSixty } from "./views/threesixty.js?v=2eb1fec72ff3";
+import { renderHappiness } from "./views/happiness.js?v=2eb1fec72ff3";
+import { renderOrg } from "./views/org.js?v=2eb1fec72ff3";
+import { renderSettings } from "./views/settings.js?v=2eb1fec72ff3";
+import { renderMyDashboard, renderHistory, renderMyHappiness } from "./views/my.js?v=2eb1fec72ff3";
+import { renderTasks, renderWizard } from "./views/tasks.js?v=2eb1fec72ff3";
+import { renderTeam } from "./views/team.js?v=2eb1fec72ff3";
+import { renderAdmin } from "./views/admin.js?v=2eb1fec72ff3";
 
 const ctx = { me: null, meta: null };
 const root = document.getElementById("app");
 
+// [pattern, view, nav id, portal]. Portal "admin" pages need the ADMIN_PORTAL capability; the server
+// checks every request again (V3.0 section 7), so this only decides which navigation to show.
 const routes = [
-  [/^#\/login$/, () => renderLogin],
-  [/^#\/assessments$/, () => renderList],
-  [/^#\/assess\/new$/, () => renderForm],
-  [/^#\/assessment\/(\d+)$/, () => renderReport],
-  [/^#\/dash\/(\w+)$/, () => renderDashboard],
-  [/^#\/employee\/(\d+)$/, () => renderProfile],
-  [/^#\/360\/(\d+)$/, () => renderThreeSixty],
-  [/^#\/happy\/(\w+)$/, () => renderHappiness],
-  [/^#\/org\/(\w+)(?:\/(\d+))?$/, () => renderOrg],
-  [/^#\/settings$/, () => renderSettings],
+  [/^#\/login$/, () => renderLogin, "", ""],
+  [/^#\/me$/, () => renderMyDashboard, "me", "emp"],
+  [/^#\/tasks$/, () => renderTasks, "tasks", "emp"],
+  [/^#\/task\/(\d+)$/, () => renderWizard, "tasks", "emp"],
+  [/^#\/history$/, () => renderHistory, "history", "emp"],
+  [/^#\/my-happiness$/, () => renderMyHappiness, "myhappy", "emp"],
+  [/^#\/team$/, () => renderTeam, "team", "emp"],
+  [/^#\/assessment\/(\d+)$/, () => renderReport, "history", "any"],
+  [/^#\/employee\/(\d+)$/, () => renderProfile, "profile", "any"],
+  [/^#\/360\/(\d+)$/, () => renderThreeSixty, "profile", "any"],
+  [/^#\/org\/(\w+)(?:\/(\d+))?$/, () => renderOrg, "org", "any"],
+  [/^#\/dash\/(\w+)$/, () => renderDashboard, "dash", "reports"],
+  [/^#\/admin(?:\/(\w+))?(?:\/(\d+))?$/, () => renderAdmin, "admin", "admin"],
+  [/^#\/assessments$/, () => renderList, "a-assess", "admin"],
+  [/^#\/happy\/(\w+)$/, () => renderHappiness, "a-happy", "admin"],
+  [/^#\/settings$/, () => renderSettings, "a-settings", "admin"],
 ];
 
+const can = (cap) => !!(ctx.me && ctx.me.caps && ctx.me.caps.includes(cap));
+
 function defaultRoute() {
-  return ctx.me && ctx.me.can_view_dashboards ? "#/dash/distribution" : "#/assessments";
+  return ctx.me && ctx.me.is_admin ? "#/admin" : "#/me";
 }
 
 function langSwitch() {
@@ -38,28 +51,71 @@ function langSwitch() {
     `<button type="button" data-lang="${l}" class="${l === i18n.getLang() ? "on" : ""}" aria-pressed="${l === i18n.getLang()}">${esc(t("lang." + l))}</button>`).join("")}</div>`;
 }
 
-function shell(active) {
+function header(portal) {
   const me = ctx.me;
-  const nav = [
-    ["#/assessments", "nav.assessments", "assessments"],
-    ["#/assess/new", "nav.new", "new"],
-    me.can_view_dashboards ? ["#/dash/distribution", "nav.dashboards", "dash"] : null,
-    ["#/happy/heatmap", "nav.happiness", "happy"],
-    ["#/org/structure", "nav.org", "org"],
-    me.is_admin ? ["#/settings", "nav.settings", "settings"] : null,
-    ["#/employee/" + me.employee_id, "nav.profile", "profile"],
-  ].filter(Boolean);
-  root.innerHTML = `
-    <header class="top">
-      <a class="brand" href="${defaultRoute()}"><span class="logo">OMI</span><span class="brand-t">${esc(t("app.short"))}</span></a>
-      <nav class="mainnav">${nav.map(([h, k, id]) => `<a href="${h}" class="${active === id ? "on" : ""}">${esc(t(k))}</a>`).join("")}</nav>
+  const sw = me.is_admin
+    ? (portal === "admin" ? `<a class="btn-ghost portal-sw" href="#/me">${esc(t("v3.portal.to_emp"))}</a>`
+      : `<a class="btn-ghost portal-sw" href="#/admin">${esc(t("v3.portal.to_admin"))}</a>`) : "";
+  return `<header class="top">
+      <a class="brand" href="${portal === "admin" ? "#/admin" : "#/me"}"><span class="logo">OMI</span><span class="brand-t">${esc(t("app.short"))}
+        <small class="portal-name">${esc(t(portal === "admin" ? "v3.portal.admin" : "v3.portal.emp"))}</small></span></a>
+      ${portal === "admin" ? "" : `<nav class="mainnav" aria-label="${esc(t("v3.portal.emp"))}">${empNav()}</nav>`}
       <div class="top-r">
+        ${sw}
         ${langSwitch()}
-        <div class="who"><b>${esc(me.full_name)}</b><small>${esc(roleLabel(me))}</small></div>
+        <div class="who"><b>${esc(me.full_name)}</b><small>${esc(t("v3.level." + me.perm_level))}</small></div>
         <button type="button" class="btn-ghost" id="logout">${esc(t("nav.logout"))}</button>
       </div>
-    </header>
-    <main id="main" class="main"></main>`;
+    </header>`;
+}
+
+let activeId = "";
+function empNav() {
+  const me = ctx.me;
+  return [
+    ["#/me", "v3.nav.me", "me"],
+    ["#/tasks", "v3.nav.tasks", "tasks"],
+    ["#/history", "v3.nav.history", "history"],
+    ["#/employee/" + me.employee_id, "v3.nav.growth", "profile"],
+    ["#/my-happiness", "v3.nav.myhappy", "myhappy"],
+    me.has_team ? ["#/team", "v3.nav.team", "team"] : null,
+    !me.is_admin && me.can_view_dashboards ? ["#/dash/distribution", "v3.nav.reports", "dash"] : null,
+    ["#/org/structure", "nav.org", "org"],
+  ].filter(Boolean).map(([h, k, id]) => `<a href="${h}" class="${activeId === id ? "on" : ""}"${activeId === id ? ' aria-current="page"' : ""}>${esc(t(k))}</a>`).join("");
+}
+
+export const ADMIN_NAV = [
+  ["v3.grp.overview", [["#/admin", "v3.a.overview", "overview", "ADMIN_PORTAL"]]],
+  ["v3.grp.manage", [["#/admin/employees", "v3.a.employees", "employees", "ADMIN_PORTAL"],
+    ["#/admin/cycles", "v3.a.cycles", "cycles", "ADMIN_PORTAL"],
+    ["#/assessments", "v3.a.assessments", "a-assess", "ADMIN_PORTAL"],
+    ["#/admin/development", "v3.a.development", "development", "ADMIN_PORTAL"]]],
+  ["v3.grp.analyse", [["#/admin/ninebox", "v3.a.ninebox", "ninebox", "ADMIN_PORTAL"],
+    ["#/admin/360", "v3.a.360", "360", "ADMIN_PORTAL"],
+    ["#/admin/culture", "v3.a.culture", "culture", "ADMIN_PORTAL"],
+    ["#/dash/distribution", "v3.a.analytics", "dash", "ADMIN_PORTAL"],
+    ["#/happy/heatmap", "v3.a.happiness", "a-happy", "HAPPINESS_AGGREGATE"],
+    ["#/admin/reports", "v3.a.reports", "reports", "EXPORT"]]],
+  ["v3.grp.configure", [["#/admin/questions", "v3.a.questions", "questions", "VIEW_CONFIG"],
+    ["#/admin/scoring", "v3.a.scoring", "scoring", "VIEW_CONFIG"],
+    ["#/admin/users", "v3.a.users", "users", "MANAGE_PERMISSIONS"],
+    ["#/settings", "v3.a.settings", "a-settings", "ADMIN_PORTAL"],
+    ["#/admin/audit", "v3.a.audit", "audit", "VIEW_AUDIT"]]],
+];
+
+function adminSide(active) {
+  return `<nav class="side" aria-label="${esc(t("v3.portal.admin"))}">${ADMIN_NAV.map(([g, items]) => {
+    const shown = items.filter((i) => can(i[3]));
+    return shown.length ? `<div class="side-g"><span class="side-h">${esc(t(g))}</span>${shown.map(([h, k, id]) =>
+      `<a href="${h}" class="${active === id ? "on" : ""}"${active === id ? ' aria-current="page"' : ""}>${esc(t(k))}</a>`).join("")}</div>` : "";
+  }).join("")}</nav>`;
+}
+
+function shell(active, portal) {
+  activeId = active;
+  root.innerHTML = portal === "admin"
+    ? `${header("admin")}<div class="adm">${adminSide(active)}<main id="main" class="main"></main></div>`
+    : `${header("emp")}<main id="main" class="main"></main>`;
   root.querySelector("#logout").onclick = async () => {
     try { await post("/api/logout"); } catch (e) { /* ignore */ }
     setToken(null); ctx.me = null; location.hash = "#/login";
@@ -93,13 +149,25 @@ async function route() {
     root.innerHTML = `<p class="err-page">${esc(errMsg(e))}</p>`;
     return;
   }
-  for (const [re, view] of routes) {
+  if (ctx.me.must_change_password && hash !== "#/me") { location.hash = "#/me"; return; }
+  for (const [re, view, navId, portalKind] of routes) {
     const m = hash.match(re);
     if (m && re.source !== "^#\\/login$") {
-      const active = hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/org") ? "org" : hash.startsWith("#/happy") ? "happy" : hash.startsWith("#/dash") ? "dash" : hash.startsWith("#/assess/new") ? "new"
-        : hash === "#/employee/" + ctx.me.employee_id ? "profile" : hash.startsWith("#/assess") ? "assessments" : "";
-      const main = shell(active);
+      // portal: admin pages in the Admin Portal; shared pages follow where the admin came from
+      let portal = portalKind === "admin" ? "admin" : portalKind === "emp" ? "emp"
+        : portalKind === "reports" ? (ctx.me.is_admin ? "admin" : "emp") : (ctx.lastPortal || "emp");
+      if (portal === "admin" && !ctx.me.is_admin) portal = "emp";
+      ctx.lastPortal = portal;
+      let active = navId;
+      if (navId === "admin") active = m[1] || "overview";
+      if (navId === "profile" && hash !== "#/employee/" + ctx.me.employee_id && portal === "emp") active = "team";
+      const main = shell(active, portal);
       bindLang(root);
+      if ((portalKind === "admin" && !ctx.me.is_admin) || (portalKind === "reports" && !ctx.me.can_view_dashboards)) {
+        main.innerHTML = `<section class="card no-access"><h1>${esc(t("v3.noaccess.title"))}</h1><p>${esc(t("v3.noaccess.body"))}</p>
+          <a class="btn" href="#/me">${esc(t("v3.nav.me"))}</a></section>`;
+        return;
+      }
       try {
         await view()(main, m.slice(1), ctx);
         bindLang(root);   // views may include their own language selector
@@ -124,6 +192,7 @@ async function onLogin(token) {
 }
 
 ctx.refreshMeta = async () => { ctx.meta = await get("/api/meta"); };
+ctx.can = can;
 ctx.langSwitch = (cls = "") => `<div class="lang-inline ${cls}"><span>${esc(t("common.language"))}</span>${langSwitch()}</div>`;
 
 window.addEventListener("hashchange", route);

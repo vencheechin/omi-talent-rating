@@ -1,8 +1,8 @@
 // The five HQ dashboards. Data is already scoped to the viewer by the API.
-import { t } from "../i18n.js?v=9c8f8f932e26";
-import { get, post, del, onSessionChange } from "../api.js?v=9c8f8f932e26";
-import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js?v=9c8f8f932e26";
-import { lineChart, stackedBars, heat, heatLegend } from "../charts.js?v=9c8f8f932e26";
+import { t } from "../i18n.js?v=2eb1fec72ff3";
+import { get, post, del, onSessionChange } from "../api.js?v=2eb1fec72ff3";
+import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js?v=2eb1fec72ff3";
+import { lineChart, stackedBars, heat, heatLegend } from "../charts.js?v=2eb1fec72ff3";
 
 const TABS = ["distribution", "culture", "pipeline", "risk", "trend"];
 const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores" };
@@ -14,9 +14,12 @@ const groupLabel = (by, g) => by === "department" ? t("department." + g.key) : b
 export async function renderDashboard(main, [tab], ctx) {
   if (!TABS.includes(tab)) { location.hash = "#/dash/distribution"; return; }
   const { meta } = ctx;
-  if (!st.cycle || !meta.cycles.some((c) => c.id === st.cycle)) st.cycle = meta.latest_cycle_id;
-  const rated = meta.cycles.filter((c) => c.n > 0);
-  const cycles = rated.length ? rated : meta.cycles.slice(0, 1);   // before any ratings: show the current cycle
+  // Team reports (no organisation-wide access) show published cycles only; the server enforces the same rule
+  const orgWide = ctx.can("VIEW_ORG");
+  const visible = orgWide ? meta.cycles : meta.cycles.filter((c) => c.results_released);
+  if (!st.cycle || !visible.some((c) => c.id === st.cycle)) st.cycle = orgWide ? meta.latest_cycle_id : meta.latest_released_cycle_id;
+  const rated = visible.filter((c) => c.n > 0);
+  const cycles = rated.length ? rated : visible.slice(0, 1);   // before any ratings: show the current cycle
   const cyc = cycles.find((c) => c.id === st.cycle);
   const byCtl = `<label>${esc(t("common.group_by"))}<select id="by" class="input">${options(
     ["outlet", "department", "country"].map((b) => ({ value: b, label: t("common." + b) })), st.by, null, { placeholder: false })}</select></label>`;

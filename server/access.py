@@ -1,22 +1,22 @@
-"""Role-based data scope.
+"""Data scope: whose records a signed-in person may see.
 
-EMPLOYEE      own assessments only
-MANAGER       self + whole downline (assesses direct reports)
-DEPT_MANAGER  own department (+ any granted departments/outlets)
+Scope follows the organisation (V3.0 keeps this separate from admin permissions):
+EMPLOYEE      own records only
+MANAGER       self + whole downline
+DEPT_MANAGER  own department incl. sub-departments (+ granted departments/outlets)
 DIC           granted departments and outlets
-COO           organisation-wide (read)
-CEO           full access
+Anyone with the VIEW_ORG capability (perms.py) sees the whole organisation.
+Every API handler checks this on the server; hiding a button is never the only control.
 """
 import orgchart
+import perms
 from db import rows, one
-
-ALL_ACCESS = ("COO", "CEO")
 
 
 def load_user(con, user_id):
     return one(con, """
         SELECT u.id, u.role, u.preferred_lang, u.employee_id, e.full_name, e.manager_id,
-               e.department_id, e.outlet_id, e.position_code, e.job_title, u.is_admin
+               e.department_id, e.outlet_id, e.position_code, e.job_title, u.perm_level, u.must_change_password
         FROM users u JOIN employees e ON e.id = u.employee_id WHERE u.id = ?""", (user_id,))
 
 
@@ -34,7 +34,7 @@ def _units(con, unit_ids):
 def scope_employee_ids(con, user):
     """Set of employee ids the user may see, or None for everyone."""
     role = user["role"]
-    if role in ALL_ACCESS:
+    if perms.has(con, user, "VIEW_ORG"):
         return None
     ids = {user["employee_id"]}
     if role == "EMPLOYEE":
@@ -66,29 +66,28 @@ def scope_sql(scope, column="employee_id"):
 
 
 def happiness_scope(con, user):
-    """Personal Happiness data is more private than talent data:
-    Employee = self; Manager = self + DIRECT reports only; Department Manager / DIC = their
-    department(s) (own + granted departments); COO / CEO = organisation."""
-    role = user["role"]
-    if role in ALL_ACCESS:
-        return None
-    ids = {user["employee_id"]}
-    if role == "EMPLOYEE":
-        return ids
-    ids |= orgchart.direct_reports(con, user["employee_id"])
-    if role in ("DEPT_MANAGER", "DIC"):
-        depts = {user["department_id"]} | {g["scope_id"] for g in rows(
-            con, "SELECT scope_id FROM user_scopes WHERE user_id = ? AND scope_type = 'DEPARTMENT'", (user["id"],))}
-        ids |= orgchart.employees_in_units(con, _units(con, depts))
-    return ids
+    """V3.0 4.5: individual Personal Happiness answers are confidential to the employee. Managers do
+    not get access. HQ analyses aggregated results only (happiness_aggregate_scope)."""
+    return {user["employee_id"]}
 
 
-def can_view_dashboards(user):
-    return user["role"] != "EMPLOYEE"
+# Aggregated happiness: a group smaller than this is not shown (privacy)
+HAPPINESS_MIN_GROUP = 5
 
 
-def can_manage_pipeline(user):
-    return user["role"] != "EMPLOYEE"
+def happiness_aggregate_scope(con, user):
+    """Whose answers may be included in AGGREGATED happiness analytics (never shown one by one)."""
+    if not perms.has(con, user, "HAPPINESS_AGGREGATE"):
+        return None, False
+    return scope_employee_ids(con, user), True
+
+
+def can_view_dashboards(con, user):
+    return perms.has(con, user, "TEAM_REPORTS") or perms.has(con, user, "VIEW_ORG")
+
+
+def can_manage_pipeline(con, user):
+    return can_view_dashboards(con, user)
 
 
 def allowed_reviewer_types(con, user, emp, scope=None):
@@ -100,7 +99,7 @@ def allowed_reviewer_types(con, user, emp, scope=None):
     if emp["manager_id"] == me:
         out.append("MANAGER")
     elif user["role"] in ("DEPT_MANAGER", "DIC", "COO", "CEO"):
-        if scope is None and user["role"] not in ALL_ACCESS:
+        if scope is None:
             scope = scope_employee_ids(con, user)
         if in_scope(scope, emp["id"]):
             out.append("MANAGER")
@@ -114,9 +113,9 @@ def allowed_reviewer_types(con, user, emp, scope=None):
 def can_view_assessment(con, user, a, scope=None):
     if a["reviewer_employee_id"] == user["employee_id"] or a["employee_id"] == user["employee_id"]:
         return True
-    if user["role"] == "EMPLOYEE":
+    if user["role"] == "EMPLOYEE" and not perms.has(con, user, "VIEW_ORG"):
         return False
-    if scope is None and user["role"] not in ALL_ACCESS:
+    if scope is None:
         scope = scope_employee_ids(con, user)
     return in_scope(scope, a["employee_id"])
 

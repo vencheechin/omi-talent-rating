@@ -4,7 +4,7 @@ import json
 import growth
 import questionnaire as qn
 import scoring
-from db import now, one, rows
+from db import current_version, now, one, rows
 
 
 class ValidationError(Exception):
@@ -40,7 +40,7 @@ def preview(con, payload):
     return res
 
 
-def validate(con, payload):
+def validate(con, payload, require_evidence=True):
     errs = {}
     def need(field, sql, args):
         if not payload.get(field) or not one(con, sql, args):
@@ -64,6 +64,13 @@ def validate(con, payload):
         for q in qn.questions_for(pos["code"], job_title(con, payload.get("employee_id"))):
             if answers.get(q) not in qn.RATING_VALUES:
                 errs["q." + q] = "required"
+            elif require_evidence and answers[q] in qn.EVIDENCE_REQUIRED:
+                ev = (payload.get("evidence") or {}).get(q) or {}
+                note = (ev.get("note") or "").strip()
+                if ev.get("type") not in qn.EVIDENCE_TYPES or not note:
+                    errs["ev." + q] = "required"
+                elif len(note) > qn.EVIDENCE_NOTE_MAX:
+                    errs["ev." + q] = "too_long"
     # Section 3.0 (Self only) — validated and stored separately; never part of talent scoring
     errs.update(growth.validate(payload.get("reviewer_type"), payload.get("growth")))
     if errs:
@@ -83,9 +90,11 @@ def get_or_create_cycle(con, year, period):
     return cur.lastrowid
 
 
-def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh=True):
-    """Validate, score and store one submitted assessment. Returns new assessment id."""
-    pos = validate(con, payload)
+def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh=True, require_evidence=True,
+         supersedes=None):
+    """Validate, score and store one submitted assessment. Returns new assessment id.
+    supersedes: id of a reopened assessment this one replaces (the old row is kept, marked superseded)."""
+    pos = validate(con, payload, require_evidence)
     cycle_id = get_or_create_cycle(con, payload["year"], payload["period"])
     rs = role_set_for(con, payload)
     codes = qn.questions_for(pos["code"], job_title(con, payload.get("employee_id")))
@@ -94,17 +103,25 @@ def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh
     cur = con.execute("""
         INSERT INTO assessments(cycle_id, employee_id, reviewer_employee_id, reviewer_type, outlet_id,
             department_id, position_code, role_set, biggest_strength, biggest_development, outstanding_example,
-            development_example, status, created_by_user_id, submitted_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?)""", (
+            development_example, status, created_by_user_id, submitted_at, questionnaire_version)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?,?)""", (
         cycle_id, int(payload["employee_id"]), reviewer_employee_id, payload["reviewer_type"],
         int(payload["outlet_id"]), int(payload["department_id"]), payload["position_code"], rs,
         payload["biggest_strength"], payload["biggest_development"],
         (payload.get("outstanding_example") or "").strip() or None,
-        (payload.get("development_example") or "").strip() or None, user_id, ts))
+        (payload.get("development_example") or "").strip() or None, user_id, ts, current_version(con)))
     aid = cur.lastrowid
+    ev = payload.get("evidence") or {}
+    def evf(q, k):
+        e = ev.get(q) or {}
+        v = (e.get(k) or "").strip() if k == "note" else e.get(k)
+        return (v or None) if (e.get("type") in qn.EVIDENCE_TYPES) else None
     con.executemany(
-        "INSERT INTO responses(assessment_id, question_code, rating_code, rating_value) VALUES (?,?,?,?)",
-        [(aid, q, answers[q], qn.RATING_VALUES[answers[q]]) for q in codes])
+        """INSERT INTO responses(assessment_id, question_code, rating_code, rating_value, evidence_type, evidence_note)
+           VALUES (?,?,?,?,?,?)""",
+        [(aid, q, answers[q], qn.RATING_VALUES[answers[q]], evf(q, "type"), evf(q, "note")) for q in codes])
+    if supersedes:
+        con.execute("UPDATE assessments SET superseded_by = ? WHERE id = ?", (aid, supersedes))
     ratings = ratings_from_codes(answers, codes)
     write_scores(con, aid, scoring.score_assessment(ratings))            # Section 1.0
     role = scoring.role_effectiveness(ratings, rs)                       # Section 2.0 (separate table)
@@ -153,8 +170,10 @@ def detail(con, aid):
         WHERE a.id = ?""", (aid,))
     if not a:
         return None
-    a["responses"] = {r["question_code"]: r["rating_code"] for r in
-                      rows(con, "SELECT question_code, rating_code FROM responses WHERE assessment_id = ?", (aid,))}
+    resp = rows(con, "SELECT question_code, rating_code, evidence_type, evidence_note FROM responses WHERE assessment_id = ?", (aid,))
+    a["responses"] = {r["question_code"]: r["rating_code"] for r in resp}
+    a["evidence"] = {r["question_code"]: {"type": r["evidence_type"], "note": r["evidence_note"]}
+                     for r in resp if r["evidence_type"]}
     a["culture"] = {r["dimension"]: r["score"] for r in
                     rows(con, "SELECT dimension, score FROM culture_scores WHERE assessment_id = ?", (aid,))}
     a["talent"] = one(con, "SELECT * FROM talent_scores WHERE assessment_id = ?", (aid,))

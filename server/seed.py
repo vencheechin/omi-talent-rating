@@ -27,6 +27,9 @@ GIVEN = ["Wei Ming", "Mei Ling", "Jun Hao", "Xin Yi", "Kai Wen", "Hui Min", "Jia
          "Kelvin", "Lydia", "Marcus", "Nicole", "Priya", "Rizal", "Siti", "Farah", "Arjun", "Yong Jie", "Li Na"]
 CYCLES = [(2025, "Q1"), (2025, "Q2"), (2025, "Q3"), (2025, "Q4"),
           (2026, "Q1"), (2026, "Q2"), (2026, "Q3"), (2026, "Q4")]
+DEV_ACTIONS = ["Shadow the OIC on two closing shifts a month.", "Complete the customer-recovery SOP refresher.",
+               "Lead the weekly team huddle for one quarter.", "Pair with a senior colleague on stock planning.",
+               "Join the food-safety coaching session.", "Practise giving feedback using the SBI model."]
 EXAMPLES = ["Covered two extra shifts during peak season and trained a new hire.",
             "Proposed a new prep checklist that cut wastage.",
             "Calmly resolved a customer complaint and followed up the next day.",
@@ -85,22 +88,27 @@ def run(con, rng_seed=7, demo_staff=True):
         con.commit()
         return
 
-    def emp(outlet_code, dept_code, pos, manager, role, archetype=None, full_name=None):
+    def emp(outlet_code, dept_code, pos, manager, role, archetype=None, full_name=None, level=None):
         counter[0] += 1
         eid = con.execute("""INSERT INTO employees(employee_no, full_name, outlet_id, department_id, position_code,
                              manager_id, hire_date) VALUES (?,?,?,?,?,?,?)""",
                           ("D%04d" % counter[0], full_name or name() + " (Demo)", outlet[outlet_code], dept[dept_code], pos, manager,
                            "%d-%02d-01" % (rng.randint(2015, 2024), rng.randint(1, 12)))).lastrowid
-        uid = con.execute("INSERT INTO users(employee_id, role) VALUES (?,?)", (eid, role)).lastrowid
+        uid = con.execute("INSERT INTO users(employee_id, role, perm_level) VALUES (?,?,?)",
+                          (eid, role, level or {"OIC": "OIC", "AREA_MANAGER": "AREA_MANAGER"}.get(pos, "EMPLOYEE"))).lastrowid
         people.append({"id": eid, "uid": uid, "pos": pos, "manager": manager, "traits": traits(archetype),
                        "named": bool(full_name), "real": False})
         return eid, uid
 
     # Fictional demo outlet teams (the org chart lists HQ functions only). OICs report to the COO
     # (Retail Ops: PIC Management). (Albus, Supervisor at OMI 380, is a real person from org_chart.json.)
+    # V3.0 test accounts (fictional): an HR administrator at HQ and an Area Manager for AU03 + AU04
+    emp("HQ", "PAYROLL_ADMIN", "HQ_STAFF", keys["DEMI"], "EMPLOYEE", full_name="HR Admin (Demo)", level="HQ_ADMIN")
+    area_mgr, _ = emp("AU03", "RETAIL_OPS", "AREA_MANAGER", ray, "MANAGER", "core", full_name="Area Manager (Demo)")
     for o in ("AU01", "AU02", "AU03", "AU04"):
         named = o == "AU01"
-        oic, _ = emp(o, "RETAIL_OPS", "OIC", ray, "MANAGER", rng.choice([None, "core"]))
+        oic, _ = emp(o, "RETAIL_OPS", "OIC", area_mgr if o in ("AU03", "AU04") else ray, "MANAGER",
+                     rng.choice([None, "core"]))
         sup, _ = emp(o, "RETAIL_OPS", "SUPERVISOR", oic, "MANAGER" if named else "EMPLOYEE",
                      full_name=None)
         if named:
@@ -220,19 +228,46 @@ def run(con, rng_seed=7, demo_staff=True):
                             biggest_development=rng.choice(qn.STRENGTH_OPTIONS),
                             outstanding_example=rng.choice(EXAMPLES) if rng.random() < 0.4 else "",
                             development_example=rng.choice(DEV_EXAMPLES) if rng.random() < 0.3 else "")
-            assessments.save(con, payload("MANAGER"), p["manager"], mgr_uid, end + "T09:00:00Z", refresh=False)
+            assessments.save(con, payload("MANAGER"), p["manager"], mgr_uid, end + "T09:00:00Z", refresh=False, require_evidence=False)
             # every cycle: self assessment (includes Section 3.0 Personal Happiness & Growth)
             if p["named"] or rng.random() < 0.85:
-                assessments.save(con, payload("SELF"), p["id"], p["uid"], end + "T08:00:00Z", refresh=False)
+                assessments.save(con, payload("SELF"), p["id"], p["uid"], end + "T08:00:00Z", refresh=False, require_evidence=False)
             if step >= len(CYCLES) - 2:
                 # full 360 in the last two cycles: self (above), up to 3 peers, up to 4 subordinates
                 peers = [x for x in reports_of.get(p["manager"], []) if x["id"] != p["id"] and not x["real"]]
                 for x in rng.sample(peers, min(3, len(peers))):
-                    assessments.save(con, payload("PEER"), x["id"], x["uid"], end + "T10:00:00Z", refresh=False)
+                    assessments.save(con, payload("PEER"), x["id"], x["uid"], end + "T10:00:00Z", refresh=False, require_evidence=False)
                 subs = reports_of.get(p["id"], [])
                 for x in rng.sample(subs, min(4, len(subs))):
-                    assessments.save(con, payload("DIRECT_REPORT"), x["id"], x["uid"], end + "T11:00:00Z", refresh=False)
+                    assessments.save(con, payload("DIRECT_REPORT"), x["id"], x["uid"], end + "T11:00:00Z", refresh=False, require_evidence=False)
         analytics.refresh_aggregations(con, cycle_id)
+
+    # ---- V3.0 cycle states: earlier cycles closed and results released; the latest cycle is open
+    for cid in cycle_ids[:-1]:
+        con.execute("UPDATE review_cycles SET status = 'CLOSED', results_released = 1, closed_at = end_date || 'T18:00:00Z' "
+                    "WHERE id = ?", (cid,))
+    import workflow
+    for cid in cycle_ids:   # assignments: what was submitted is COMPLETED; the open cycle has pending ones
+        for a in rows(con, "SELECT id, employee_id, reviewer_employee_id, reviewer_type FROM assessments WHERE cycle_id = ?", (cid,)):
+            con.execute("""INSERT OR IGNORE INTO reviewers(cycle_id, employee_id, reviewer_employee_id, reviewer_type,
+                           status, assessment_id) VALUES (?,?,?,?, 'COMPLETED', ?)""",
+                        (cid, a["employee_id"], a["reviewer_employee_id"], a["reviewer_type"], a["id"]))
+    workflow.generate_assignments(con, cycle_ids[-1], None)
+    # Development plans (fictional staff only) from the latest closed cycle
+    prev = cycle_ids[-2]
+    for r in rows(con, """SELECT f.employee_id, f.reviewer_employee_id, a.biggest_strength, a.biggest_development
+                          FROM v_official_results f JOIN assessments a ON a.id = f.assessment_id
+                          WHERE f.cycle_id = ? ORDER BY f.employee_id""", (prev,)):
+        if by_id.get(r["employee_id"], {}).get("real") or rng.random() > 0.45:
+            continue
+        con.execute("""INSERT INTO development_plans(employee_id, cycle_id, strength, development_area, action,
+                       responsible_employee_id, target_date, progress, approval, follow_up, created_by, updated_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'))""",
+                    (r["employee_id"], prev, r["biggest_strength"], r["biggest_development"],
+                     rng.choice(DEV_ACTIONS), r["reviewer_employee_id"], "2027-03-31",
+                     rng.choice(["NOT_STARTED", "IN_PROGRESS", "IN_PROGRESS", "DONE"]),
+                     rng.choice(["APPROVED", "APPROVED", "PROPOSED"]),
+                     rng.choice([None, "Check-in booked for next month.", "Good progress on shift handovers."]), coo_u))
 
     # ---- pipeline + turnover risk for the last two cycles
     nominate = {"FOH": "SUPERVISOR", "BOH": "SUPERVISOR", "MOD": "SUPERVISOR", "SUPERVISOR": "OIC",

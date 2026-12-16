@@ -12,7 +12,7 @@ export async function renderList(main, _p, ctx) {
   main.innerHTML = `<div class="page-head"><h1>${esc(t("list.title"))}</h1>
     <div class="filters"><label>${esc(t("common.cycle"))}
       <select id="cyc" class="input">${options(meta.cycles.map((c) => ({ value: c.id, label: cycleLabel(c) })), filterCycle, null, { placeholder: false })}</select></label>
-      <a class="btn" href="#/assess/new">+ ${esc(t("nav.new"))}</a></div></div>
+      </div></div>
     <div id="tbl" class="card"><p class="muted pad">${esc(t("common.loading"))}</p></div>`;
   const sel = main.querySelector("#cyc");
   sel.insertAdjacentHTML("afterbegin", `<option value="">${esc(t("list.all_cycles"))}</option>`);

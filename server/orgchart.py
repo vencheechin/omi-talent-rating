@@ -61,11 +61,14 @@ def import_chart(con, data, home_outlet_id, outlets=None):
             emp[p["key"]] = con.execute("""INSERT INTO employees(full_name, outlet_id, department_id, position_code,
                                            job_title, employee_no) VALUES (?,?,?,?,?,?)""", vals + (p["no"],)).lastrowid
         u = one(con, "SELECT id FROM users WHERE employee_id = ?", (emp[p["key"]],))
-        admin = 1 if p.get("admin") else 0
         if u:
-            con.execute("UPDATE users SET role = ?, is_admin = ? WHERE id = ?", (p["role"], admin, u["id"]))
-        else:
-            con.execute("INSERT INTO users(employee_id, role, is_admin) VALUES (?,?,?)", (emp[p["key"]], p["role"], admin))
+            con.execute("UPDATE users SET role = ? WHERE id = ?", (p["role"], u["id"]))
+        else:   # permission level only for new users: changes made later in the Admin Portal win
+            uid = con.execute("INSERT INTO users(employee_id, role, perm_level) VALUES (?,?,?)",
+                              (emp[p["key"]], p["role"], p.get("level") or "EMPLOYEE")).lastrowid
+            for cap in p.get("grant", []):
+                con.execute("INSERT OR REPLACE INTO user_capabilities(user_id, capability, allowed) VALUES (?,?,1)",
+                            (uid, cap))
     for p in data["people"]:
         con.execute("UPDATE employees SET manager_id = ? WHERE id = ?", (emp.get(p["reports_to"]), emp[p["key"]]))
     # people who came from the chart (employee no. OMI...) but are no longer in it become inactive

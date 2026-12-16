@@ -61,7 +61,8 @@ for d, _dirs, files in os.walk(os.path.join(OUT, "js")):
                 f.write(src)
 # Answers that need no sign-in, computed now so the first page appears before Python has started
 code = ("import sys, json; sys.path.insert(0, %r); import app; app.open_db(%r); out = {}\n"
-        "for p in ['/api/demo-users', '/api/i18n/en', '/api/i18n/zh-Hans']:\n"
+        "app.DEMO = True\n"
+        "for p in ['/api/auth-mode', '/api/demo-users', '/api/i18n/en', '/api/i18n/zh-Hans']:\n"
         "    s, d = app.dispatch('GET', p, None, b''); assert s == 200, p; out[p] = d\n"
         "print(json.dumps(out, ensure_ascii=False))") % (os.path.join(ROOT, "server"), db + ".tmp")
 shutil.copy(db, db + ".tmp")   # work on a copy: the shipped database stays byte-identical

@@ -168,8 +168,10 @@ def _box_rank(box):
     return None
 
 
-def trends(con, scope, grain="Q", employee_id=None):
+def trends(con, scope, grain="Q", employee_id=None, released_only=False):
     where, params = scope_sql(scope, "f.employee_id")
+    if released_only:
+        where += " AND c.results_released = 1"
     if employee_id:
         where += " AND f.employee_id = ?"
         params = params + [employee_id]

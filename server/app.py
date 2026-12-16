@@ -18,6 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import access  # noqa: E402
 import analytics  # noqa: E402
+import audit  # noqa: E402
+import auth as authn  # noqa: E402
+import perms  # noqa: E402
 import assessments  # noqa: E402
 import growth  # noqa: E402
 import orgchart  # noqa: E402
@@ -28,47 +31,12 @@ from db import LANGS, ROOT, connect, init_schema, now, one, rows  # noqa: E402
 WEB_DIR = os.path.join(ROOT, "web")
 LOCK = threading.Lock()   # SQLite: serialise access; swap for a pool on PostgreSQL
 CON = None
+DEMO = False              # demo mode: password-free account picker (public demo / local testing only)
 
 
-class HttpError(Exception):
-    def __init__(self, status, code, extra=None):
-        super().__init__(code)
-        self.status, self.code, self.extra = status, code, extra or {}
-
-
-ROUTES = []
-
-
-def route(method, pattern, auth=True):
-    parts = pattern.strip("/").split("/")
-    def deco(fn):
-        ROUTES.append((method, parts, auth, fn))
-        return fn
-    return deco
-
-
-def match(method, path):
-    segs = path.strip("/").split("/")
-    for m, parts, auth, fn in ROUTES:
-        if m != method or len(parts) != len(segs):
-            continue
-        args = {}
-        for p, s in zip(parts, segs):
-            if p.startswith(":"):
-                args[p[1:]] = s
-            elif p != s:
-                break
-        else:
-            return fn, auth, args
-    return None, None, None
-
-
-def int_arg(q, name, default=None):
-    v = q.get(name, [None])[0]
-    try:
-        return int(v) if v not in (None, "") else default
-    except ValueError:
-        raise HttpError(400, "bad_parameter", {"param": name})
+from router import ROUTES, HttpError, route, match, int_arg, need  # noqa: E402,F401
+import workflow  # noqa: E402,F401  (registers /api/my/*, /api/development, /api/calibration)
+import admin_api  # noqa: E402,F401  (registers /api/admin/*)
 
 
 def latest_cycle_id(con):
@@ -79,30 +47,63 @@ def latest_cycle_id(con):
     return r["id"] if r else None
 
 
-def need_dash(user):
-    if not access.can_view_dashboards(user):
+def need_dash(con, user):
+    if not access.can_view_dashboards(con, user):
         raise HttpError(403, "forbidden")
 
 
 # ---------------------------------------------------------------- auth
+@route("GET", "/api/auth-mode", auth=False)
+def auth_mode(con, user, q, body, args):
+    return {"demo": DEMO}
+
+
 @route("GET", "/api/demo-users", auth=False)
 def demo_users(con, user, q, body, args):
-    """DEMO ONLY: list of seeded accounts for the role picker. Replace with SSO in production."""
-    return rows(con, """SELECT u.id, u.role, e.full_name, e.position_code, e.job_title, o.name AS outlet_name
+    """DEMO ONLY: list of accounts for the password-free picker. Not available outside demo mode."""
+    if not DEMO:
+        raise HttpError(404, "not_found")
+    return rows(con, """SELECT u.id, u.role, u.perm_level, e.full_name, e.position_code, e.job_title, o.name AS outlet_name
                         FROM users u JOIN employees e ON e.id = u.employee_id JOIN outlets o ON o.id = e.outlet_id
-                        ORDER BY CASE u.role WHEN 'CEO' THEN 1 WHEN 'COO' THEN 2 WHEN 'DIC' THEN 3
-                        WHEN 'DEPT_MANAGER' THEN 4 WHEN 'MANAGER' THEN 5 ELSE 6 END, e.full_name""")
+                        WHERE e.status = 'ACTIVE'
+                        ORDER BY CASE u.perm_level %s END, e.full_name""" % " ".join(
+        "WHEN '%s' THEN %d" % (lv, i) for i, lv in enumerate(perms.LEVELS)))
 
 
 @route("POST", "/api/login", auth=False)
 def login(con, user, q, body, args):
-    u = one(con, "SELECT id FROM users WHERE id = ?", (body.get("user_id"),))
-    if not u:
-        raise HttpError(401, "unknown_user")
-    token = secrets.token_urlsafe(24)
-    con.execute("INSERT INTO sessions(token, user_id, created_at) VALUES (?,?,?)", (token, u["id"], now()))
+    if DEMO and body.get("user_id"):
+        u = one(con, """SELECT u.id FROM users u JOIN employees e ON e.id = u.employee_id
+                        WHERE u.id = ? AND e.status = 'ACTIVE'""", (body.get("user_id"),))
+        if not u:
+            raise HttpError(401, "unknown_user")
+    else:
+        key = str(body.get("employee_no") or "").strip().upper()
+        if not key or authn.throttled(key):
+            raise HttpError(429 if key else 401, "too_many_attempts" if key else "bad_credentials")
+        u = one(con, """SELECT u.id, u.password_hash FROM users u JOIN employees e ON e.id = u.employee_id
+                        WHERE UPPER(e.employee_no) = ? AND e.status = 'ACTIVE'""", (key,))
+        if not u or not authn.verify_password(str(body.get("password") or ""), u["password_hash"]):
+            authn.failed(key)
+            raise HttpError(401, "bad_credentials")
+    token = authn.new_session(con, u["id"])
     con.commit()
     return {"token": token}
+
+
+@route("PUT", "/api/me/password")
+def change_password(con, user, q, body, args):
+    cur = one(con, "SELECT password_hash FROM users WHERE id = ?", (user["id"],))
+    if cur["password_hash"] and not authn.verify_password(str(body.get("current") or ""), cur["password_hash"]):
+        raise HttpError(400, "bad_credentials")
+    if not authn.password_ok(body.get("new")):
+        raise HttpError(400, "weak_password")
+    con.execute("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?",
+                (authn.hash_password(body["new"]), user["id"]))
+    con.execute("DELETE FROM sessions WHERE user_id = ? AND token != ?", (user["id"], user["_token"]))
+    audit.log(con, user["id"], "PASSWORD_SET", "user", user["id"], {"self": True})
+    con.commit()
+    return {"ok": True}
 
 
 @route("POST", "/api/logout")
@@ -115,8 +116,12 @@ def logout(con, user, q, body, args):
 @route("GET", "/api/me")
 def me(con, user, q, body, args):
     u = {k: v for k, v in user.items() if not k.startswith("_")}
-    u["can_view_dashboards"] = access.can_view_dashboards(user)
-    u["can_manage_pipeline"] = access.can_manage_pipeline(user)
+    u["caps"] = sorted(perms.caps_of(con, user))
+    u["is_admin"] = "ADMIN_PORTAL" in u["caps"]
+    u["can_view_dashboards"] = access.can_view_dashboards(con, user)
+    u["can_manage_pipeline"] = access.can_manage_pipeline(con, user)
+    u["has_team"] = bool(orgchart.direct_reports(con, user["employee_id"]))
+    u["demo"] = DEMO
     return u
 
 
@@ -152,7 +157,10 @@ def meta(con, user, q, body, args):
         "reviewer_types": qn.REVIEWER_TYPES,
         "periods": qn.CYCLE_PERIODS,
         "years": list(range(2024, 2031)),
-        "cycles": rows(con, """SELECT c.id, c.year, c.period, c.status,
+        "latest_released_cycle_id": latest_released_cycle_id(con),
+        "evidence_types": qn.EVIDENCE_TYPES, "evidence_required": list(qn.EVIDENCE_REQUIRED),
+        "evidence_max": qn.EVIDENCE_NOTE_MAX,
+        "cycles": rows(con, """SELECT c.id, c.year, c.period, c.status, c.results_released, c.start_date, c.end_date,
                                (SELECT COUNT(*) FROM assessments a WHERE a.cycle_id = c.id) AS n
                                FROM review_cycles c ORDER BY c.start_date DESC, c.period DESC"""),
         "latest_cycle_id": latest_cycle_id(con),
@@ -206,18 +214,22 @@ def employee(con, user, q, body, args):
                     LEFT JOIN employees m ON m.id = e.manager_id WHERE e.id = ?""", (eid,))
     if not e:
         raise HttpError(404, "not_found")
-    e["trend"] = analytics.trends(con, None, "Q", employee_id=eid)["series"]
+    full = perms.has(con, user, "VIEW_ORG")    # others see released cycles only
+    e["results_scope"] = "ALL" if full else "RELEASED"
+    e["trend"] = analytics.trends(con, None, "Q", employee_id=eid, released_only=not full)["series"]
     hscope = access.happiness_scope(con, user)
     e["growth"] = growth.latest_for_employee(con, eid) if access.in_scope(hscope, eid) else None
     e["growth_visible"] = access.in_scope(hscope, eid)
     e["pipeline"] = rows(con, """SELECT p.*, c.year, c.period FROM talent_pipeline p JOIN review_cycles c ON c.id = p.cycle_id
-                                 WHERE p.employee_id = ? ORDER BY c.start_date DESC""", (eid,))
+                                 WHERE p.employee_id = ? ORDER BY c.start_date DESC""", (eid,)) \
+        if eid != user["employee_id"] and access.can_manage_pipeline(con, user) else []
     e["org"] = orgchart.person(con, eid)
     # Section 2.0 Role Effectiveness history (official = manager review), kept apart from talent
     e["role_effectiveness"] = rows(con, """SELECT c.year, c.period, rs.role_set, rs.score, rs.level, a.id AS assessment_id
         FROM role_scores rs JOIN assessments a ON a.id = rs.assessment_id JOIN review_cycles c ON c.id = a.cycle_id
-        WHERE a.employee_id = ? AND a.reviewer_type = 'MANAGER' AND a.status = 'SUBMITTED'
-        ORDER BY c.start_date, a.id""", (eid,))
+        WHERE a.employee_id = ? AND a.reviewer_type = 'MANAGER' AND a.status = 'SUBMITTED' AND a.superseded_by IS NULL
+        AND (? OR c.results_released = 1)
+        ORDER BY c.start_date, a.id""", (eid, 1 if full else 0))
     e["role_set"] = qn.role_set(e["position_code"], e["job_title"])
     return e
 
@@ -227,17 +239,19 @@ def employee(con, user, q, body, args):
 def get_settings(con, user, q, body, args):
     s = settings.all_settings(con)
     return {"anonymous": {g: s["anon." + g] == "1" for g in settings.ANON_GROUPS},
-            "can_edit": settings.is_admin(user)}
+            "can_edit": settings.is_admin(con, user)}
 
 
 @route("PUT", "/api/settings")
 def put_settings(con, user, q, body, args):
-    if not settings.is_admin(user):
+    if not settings.is_admin(con, user):
         raise HttpError(403, "forbidden")
     vals = {"anon." + g: v for g, v in (body.get("anonymous") or {}).items()}
     bad = settings.update(con, user["id"], vals)
     if bad:
         raise HttpError(400, "invalid", {"keys": bad})
+    audit.log(con, user["id"], "SETTINGS_CHANGED", "settings", None, vals)
+    con.commit()
     return get_settings(con, user, q, body, args)
 
 
@@ -268,7 +282,21 @@ def employee_360(con, user, q, body, args):
                     JOIN departments d ON d.id = e.department_id WHERE e.id = ?""", (eid,))
     if not e:
         raise HttpError(404, "not_found")
-    rep = three_sixty.build_report(con, eid, int_arg(q, "cycle_id"), user["employee_id"])
+    cyc = int_arg(q, "cycle_id")
+    if not perms.has(con, user, "VIEW_ORG"):
+        rel = workflow.released_cycle_ids(con)
+        if cyc and cyc not in rel:
+            raise HttpError(403, "not_released")
+        if not cyc:   # latest released cycle that has feedback for this person
+            r = one(con, """SELECT c.id FROM review_cycles c JOIN assessments a ON a.cycle_id = c.id
+                            WHERE a.employee_id = ? AND c.results_released = 1 ORDER BY c.start_date DESC LIMIT 1""", (eid,))
+            cyc = r["id"] if r else -1
+    rep = three_sixty.build_report(con, eid, cyc, user["employee_id"])
+    if not perms.has(con, user, "VIEW_ORG"):
+        rel = workflow.released_cycle_ids(con)
+        rep["cycles"] = [c for c in rep.get("cycles", []) if c["id"] in rel]
+        if not rep["cycles"]:
+            rep = {"cycles": [], "cycle_id": None}
     rep["employee"] = e
     return rep
 
@@ -288,6 +316,10 @@ def list_assessments(con, user, q, body, args):
     if emp:
         where += " AND a.employee_id = ?"
         params.append(emp)
+    if not perms.has(con, user, "VIEW_ORG"):    # others' results: released cycles only
+        where += " AND (a.reviewer_employee_id = ? OR c.results_released = 1)"
+        params.append(user["employee_id"])
+    where += " AND a.superseded_by IS NULL"
     limit = min(int_arg(q, "limit", 200), 1000)
     data = rows(con, """
         SELECT a.id, a.employee_id, a.reviewer_employee_id, a.reviewer_type, a.position_code, a.submitted_at,
@@ -313,6 +345,9 @@ def get_assessment(con, user, q, body, args):
         raise HttpError(404, "not_found")
     if not access.can_view_assessment(con, user, a):
         raise HttpError(403, "forbidden")
+    if a["reviewer_employee_id"] != user["employee_id"] and not perms.has(con, user, "VIEW_ORG") \
+            and not workflow.released(con, a["cycle_id"]):
+        raise HttpError(403, "not_released")
     if access.hide_reviewer(user, a, settings.anonymous_groups(con)):
         a["reviewer_name"] = None
         a["reviewer_employee_id"] = None
@@ -321,32 +356,26 @@ def get_assessment(con, user, q, body, args):
     return a
 
 
-@route("POST", "/api/assessments/preview")
-def preview(con, user, q, body, args):
-    return assessments.preview(con, body)
-
-
-@route("POST", "/api/assessments")
-def create_assessment(con, user, q, body, args):
-    emp = one(con, "SELECT * FROM employees WHERE id = ?", (body.get("employee_id"),))
-    if not emp:
-        raise HttpError(400, "validation", {"errors": {"employee_id": "required"}})
-    if body.get("reviewer_type") not in access.allowed_reviewer_types(con, user, emp):
-        raise HttpError(403, "reviewer_type_not_allowed")
-    try:
-        aid = assessments.save(con, body, user["employee_id"], user["id"])
-    except assessments.ValidationError as e:
-        con.rollback()
-        raise HttpError(400, "validation", {"errors": e.errors})
-    con.commit()
-    return {"id": aid}
+# Assessments are created only through assignments: /api/my/tasks/:id/submit (workflow.py).
+# There is no live preview: the Nine-Box result is not shown while answering (V3.0 4.3).
 
 
 # ---------------------------------------------------------------- dashboards
-def _cycle(con, q):
-    c = int_arg(q, "cycle_id") or latest_cycle_id(con)
+def latest_released_cycle_id(con):
+    r = one(con, """SELECT c.id FROM review_cycles c WHERE c.results_released = 1 AND EXISTS
+                    (SELECT 1 FROM assessments a WHERE a.cycle_id = c.id) ORDER BY c.start_date DESC LIMIT 1""")
+    return r["id"] if r else None
+
+
+def _cycle(con, q, user=None):
+    c = int_arg(q, "cycle_id")
+    if not c and user is not None and not perms.has(con, user, "VIEW_ORG"):
+        c = latest_released_cycle_id(con)
+    c = c or latest_cycle_id(con)
     if not c:
         raise HttpError(404, "no_cycles")
+    if user is not None and not perms.has(con, user, "VIEW_ORG") and not workflow.released(con, c):
+        raise HttpError(403, "not_released")    # team reports show published results only
     return c
 
 
@@ -359,40 +388,66 @@ def _by(q):
 
 @route("GET", "/api/dashboard/distribution")
 def dash_distribution(con, user, q, body, args):
-    need_dash(user)
-    return analytics.distribution(con, access.scope_employee_ids(con, user), _cycle(con, q), _by(q))
+    need_dash(con, user)
+    return analytics.distribution(con, access.scope_employee_ids(con, user), _cycle(con, q, user), _by(q))
 
 
 @route("GET", "/api/dashboard/culture")
 def dash_culture(con, user, q, body, args):
-    need_dash(user)
-    return analytics.culture_heatmap(con, access.scope_employee_ids(con, user), _cycle(con, q), _by(q))
+    need_dash(con, user)
+    return analytics.culture_heatmap(con, access.scope_employee_ids(con, user), _cycle(con, q, user), _by(q))
 
 
 @route("GET", "/api/dashboard/pipeline")
 def dash_pipeline(con, user, q, body, args):
-    need_dash(user)
-    return analytics.pipeline(con, access.scope_employee_ids(con, user), _cycle(con, q))
+    need_dash(con, user)
+    return analytics.pipeline(con, access.scope_employee_ids(con, user), _cycle(con, q, user))
 
 
 @route("GET", "/api/dashboard/risk")
 def dash_risk(con, user, q, body, args):
-    need_dash(user)
-    return analytics.high_risk(con, access.scope_employee_ids(con, user), _cycle(con, q))
+    need_dash(con, user)
+    return analytics.high_risk(con, access.scope_employee_ids(con, user), _cycle(con, q, user))
 
 
 @route("GET", "/api/dashboard/trend")
 def dash_trend(con, user, q, body, args):
-    need_dash(user)
+    need_dash(con, user)
     grain = q.get("grain", ["Q"])[0]
     if grain not in ("Q", "H", "Y"):
         raise HttpError(400, "bad_parameter", {"param": "grain"})
-    return analytics.trends(con, access.scope_employee_ids(con, user), grain)
+    return analytics.trends(con, access.scope_employee_ids(con, user), grain,
+                            released_only=not perms.has(con, user, "VIEW_ORG"))
 
 
 # ---------------------------------------------------------------- personal happiness dashboards
 def _hscope(con, user):
-    return access.scope_sql(access.happiness_scope(con, user), "a.employee_id")
+    """Aggregated happiness analytics: HAPPINESS_AGGREGATE only, groups below the minimum are hidden."""
+    scope, ok = access.happiness_aggregate_scope(con, user)
+    if not ok:
+        raise HttpError(403, "forbidden")
+    return access.scope_sql(scope, "a.employee_id")
+
+
+def _suppress(d, key="groups"):
+    """Privacy: hide any group with fewer than HAPPINESS_MIN_GROUP people."""
+    m = access.HAPPINESS_MIN_GROUP
+    def hide(g):
+        if (g.get("n") or 0) < m:
+            for k in ("satisfaction", "progress", "high_priority", "improved_pct", "declined_pct", "change",
+                      "current", "target"):
+                if k in g:
+                    g[k] = {c: None for c in g[k]}
+            if "moving_up" in g:
+                g["moving_up"] = None
+            g["suppressed"] = True
+    for g in d.get(key, []):
+        hide(g)
+    for k in ("org", "total"):
+        if isinstance(d.get(k), dict):
+            hide(d[k])
+    d["min_group"] = m
+    return d
 
 
 def _hcycle(con, q):
@@ -412,7 +467,7 @@ def h_heatmap(con, user, q, body, args):
     if by not in ("outlet", "department", "position", "country"):
         raise HttpError(400, "bad_parameter", {"param": "by"})
     frag, params = _hscope(con, user)
-    return growth.heatmap(con, frag, params, q, _hcycle(con, q), by)
+    return _suppress(growth.heatmap(con, frag, params, q, _hcycle(con, q), by))
 
 
 @route("GET", "/api/happiness/trend")
@@ -421,25 +476,30 @@ def h_trend(con, user, q, body, args):
     if grain not in ("Q", "H", "Y"):
         raise HttpError(400, "bad_parameter", {"param": "grain"})
     frag, params = _hscope(con, user)
-    return growth.trend(con, frag, params, q, grain)
+    return _suppress(growth.trend(con, frag, params, q, grain), "series")
 
 
 @route("GET", "/api/happiness/interests")
 def h_interests(con, user, q, body, args):
     frag, params = _hscope(con, user)
-    return growth.interests(con, frag, params, q, _hcycle(con, q))
+    d = growth.interests(con, frag, params, q, _hcycle(con, q))
+    if d["n"] < access.HAPPINESS_MIN_GROUP:
+        d = {k: ([] if isinstance(v, list) else v) for k, v in d.items()}
+        d["suppressed"] = True
+    d["min_group"] = access.HAPPINESS_MIN_GROUP
+    return d
 
 
 @route("GET", "/api/happiness/mastery")
 def h_mastery(con, user, q, body, args):
     frag, params = _hscope(con, user)
-    return growth.mastery(con, frag, params, q, _hcycle(con, q))
+    return _suppress(growth.mastery(con, frag, params, q, _hcycle(con, q)))
 
 
 # ---------------------------------------------------------------- pipeline & turnover risk input
 @route("POST", "/api/pipeline")
 def add_pipeline(con, user, q, body, args):
-    if not access.can_manage_pipeline(user):
+    if not access.can_manage_pipeline(con, user):
         raise HttpError(403, "forbidden")
     scope = access.scope_employee_ids(con, user)
     errs = {}
@@ -479,7 +539,7 @@ def del_pipeline(con, user, q, body, args):
     p = one(con, "SELECT * FROM talent_pipeline WHERE id = ?", (int(args["id"]),))
     if not p:
         raise HttpError(404, "not_found")
-    if not access.can_manage_pipeline(user) or not access.in_scope(access.scope_employee_ids(con, user), p["employee_id"]):
+    if not access.can_manage_pipeline(con, user) or not access.in_scope(access.scope_employee_ids(con, user), p["employee_id"]):
         raise HttpError(403, "forbidden")
     con.execute("DELETE FROM talent_pipeline WHERE id = ?", (p["id"],))
     con.commit()
@@ -488,7 +548,7 @@ def del_pipeline(con, user, q, body, args):
 
 @route("POST", "/api/turnover-risk")
 def set_turnover(con, user, q, body, args):
-    if not access.can_manage_pipeline(user):
+    if not access.can_manage_pipeline(con, user):
         raise HttpError(403, "forbidden")
     eid = body.get("employee_id")
     scope = access.scope_employee_ids(con, user)
@@ -508,9 +568,12 @@ def set_turnover(con, user, q, body, args):
 @route("GET", "/api/export/assessments")
 def export_flat(con, user, q, body, args):
     """Flat, structured rows (one per submitted assessment) for analytics / future AI modules."""
-    if user["role"] not in ("COO", "CEO"):
-        raise HttpError(403, "forbidden")
-    return rows(con, "SELECT * FROM v_assessment_flat ORDER BY assessment_id")
+    need(con, user, "EXPORT")
+    where, params = access.scope_sql(access.scope_employee_ids(con, user), "employee_id")
+    out = rows(con, "SELECT * FROM v_assessment_flat WHERE %s ORDER BY assessment_id" % where, params)
+    audit.log(con, user["id"], "EXPORT", "assessments_flat", None, {"rows": len(out)})
+    con.commit()
+    return out
 
 
 # ---------------------------------------------------------------- HTTP plumbing
@@ -532,11 +595,12 @@ def dispatch(method, raw_path, auth_header="", body_bytes=b""):
             user = None
             if auth:
                 tok = (auth_header or "").replace("Bearer ", "", 1).strip()
-                s = one(CON, "SELECT user_id FROM sessions WHERE token = ?", (tok,)) if tok else None
-                if not s:
+                uid = authn.session_user_id(CON, tok)
+                user = access.load_user(CON, uid) if uid else None
+                if not user:
                     return 401, {"error": "unauthenticated"}
-                user = access.load_user(CON, s["user_id"])
                 user["_token"] = tok
+                user["_caps"] = perms.effective(CON, user)
             return 200, fn(CON, user, parse_qs(url.query), body, args)
         except HttpError as e:
             CON.rollback()
@@ -617,7 +681,26 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--db", default=os.path.join(ROOT, "data", "omi.db"))
     ap.add_argument("--seed", action="store_true", help="load demo data if the database is empty")
+    ap.add_argument("--demo", action="store_true", help="password-free account picker (never in production)")
+    ap.add_argument("--set-password", metavar="EMPLOYEE_NO", help="set a password for one employee and exit")
     a = ap.parse_args()
+    global DEMO
+    DEMO = a.demo
+    if a.set_password:
+        import getpass
+        open_db(a.db)
+        u = one(CON, "SELECT u.id FROM users u JOIN employees e ON e.id = u.employee_id WHERE e.employee_no = ?",
+                (a.set_password,))
+        if not u:
+            sys.exit("unknown employee number")
+        pw = getpass.getpass("New password (10+ characters, letters and digits): ")
+        if not authn.password_ok(pw):
+            sys.exit("password too weak")
+        CON.execute("UPDATE users SET password_hash = ? WHERE id = ?", (authn.hash_password(pw), u["id"]))
+        audit.log(CON, None, "PASSWORD_SET", "user", u["id"], {"cli": True})
+        CON.commit()
+        print("password set")
+        return
     os.makedirs(os.path.dirname(os.path.abspath(a.db)), exist_ok=True)
     open_db(a.db, a.seed)
     mimetypes.add_type("text/javascript", ".js")

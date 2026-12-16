@@ -1,8 +1,8 @@
 // Assessment list and single assessment report.
-import { t } from "../i18n.js?v=9c8f8f932e26";
-import { get, onSessionChange } from "../api.js?v=9c8f8f932e26";
-import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js?v=9c8f8f932e26";
-import { growthPanel } from "./happiness.js?v=9c8f8f932e26";
+import { t } from "../i18n.js?v=2eb1fec72ff3";
+import { get, onSessionChange } from "../api.js?v=2eb1fec72ff3";
+import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js?v=2eb1fec72ff3";
+import { growthPanel } from "./happiness.js?v=2eb1fec72ff3";
 
 let filterCycle = "";
 onSessionChange(() => { filterCycle = ""; });
@@ -12,7 +12,7 @@ export async function renderList(main, _p, ctx) {
   main.innerHTML = `<div class="page-head"><h1>${esc(t("list.title"))}</h1>
     <div class="filters"><label>${esc(t("common.cycle"))}
       <select id="cyc" class="input">${options(meta.cycles.map((c) => ({ value: c.id, label: cycleLabel(c) })), filterCycle, null, { placeholder: false })}</select></label>
-      <a class="btn" href="#/assess/new">+ ${esc(t("nav.new"))}</a></div></div>
+      </div></div>
     <div id="tbl" class="card"><p class="muted pad">${esc(t("common.loading"))}</p></div>`;
   const sel = main.querySelector("#cyc");
   sel.insertAdjacentHTML("afterbegin", `<option value="">${esc(t("list.all_cycles"))}</option>`);

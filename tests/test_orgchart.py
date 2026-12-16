@@ -55,11 +55,13 @@ class OrgChart(unittest.TestCase):
         self.assertTrue(scope is None or self.ids["Albus"] in scope)   # Retail Ops is a sub-department of COO
 
     def test_admins(self):
-        admins = {r["full_name"] for r in db.rows(self.con, """SELECT e.full_name FROM users u
-                  JOIN employees e ON e.id = u.employee_id WHERE u.is_admin = 1""")}
-        self.assertEqual(admins, {"Ven Chin", "Teo", "Ray"})
+        import perms
+        users = db.rows(self.con, "SELECT u.id, e.full_name FROM users u JOIN employees e ON e.id = u.employee_id")
+        admins = {u["full_name"] for u in users
+                  if perms.has(self.con, access.load_user(self.con, u["id"]), "ADMIN_PORTAL")}
+        self.assertEqual(admins, {"Ven Chin", "Teo", "Ray", "HR Admin (Demo)"})   # + fictional HR test account
         aggie = db.one(self.con, "SELECT id FROM users WHERE employee_id = ?", (self.ids["Aggie Ye"],))
-        self.assertFalse(settings.is_admin(access.load_user(self.con, aggie["id"])))
+        self.assertFalse(settings.is_admin(self.con, access.load_user(self.con, aggie["id"])))
 
     def test_roster_changes(self):
         for gone in ("Louise Tan", "Luan", "Ivy"):

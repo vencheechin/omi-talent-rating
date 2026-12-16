@@ -62,7 +62,10 @@ CREATE TABLE IF NOT EXISTS users (
     employee_id     INTEGER NOT NULL UNIQUE REFERENCES employees(id),
     role            TEXT NOT NULL CHECK (role IN ('EMPLOYEE','MANAGER','DEPT_MANAGER','DIC','COO','CEO')),
     preferred_lang  TEXT NOT NULL DEFAULT 'en',
-    is_admin        INTEGER NOT NULL DEFAULT 0      -- system admin (Settings); set from org_chart.json "admin"
+    is_admin        INTEGER NOT NULL DEFAULT 0,     -- legacy flag (V3.0 uses perm_level + capabilities)
+    perm_level      TEXT NOT NULL DEFAULT 'EMPLOYEE',  -- V3.0 permission level (perms.LEVELS)
+    password_hash   TEXT,                           -- pbkdf2_sha256$iterations$salt$hash
+    must_change_password INTEGER NOT NULL DEFAULT 0
 );
 
 -- Extra data scope for DIC / Department Manager (department and/or outlet grants)
@@ -246,34 +249,7 @@ CREATE TABLE IF NOT EXISTS translations (
     PRIMARY KEY (lang, key)
 );
 
--- ---------------------------------------------------------------- analytics views (AI / BI ready)
--- One row per submitted assessment with every score flattened.
-CREATE VIEW IF NOT EXISTS v_assessment_flat AS
-SELECT a.id AS assessment_id, c.year, c.period, a.cycle_id,
-       a.employee_id, e.employee_no, a.reviewer_type, a.reviewer_employee_id,
-       a.outlet_id, o.code AS outlet_code, o.country_code, a.department_id, d.code AS department_code,
-       a.position_code, t.mindset, t.passion, t.ability, t.leadership, t.area_manager, t.a9,
-       t.mindset_level, t.passion_level, t.ability_level,
-       n.box_code, n.core_gate_passed, n.culture_risk, n.severe_culture_risk,
-       a.biggest_strength, a.biggest_development, a.submitted_at
-FROM assessments a
-JOIN review_cycles c ON c.id = a.cycle_id
-JOIN employees e     ON e.id = a.employee_id
-JOIN outlets o       ON o.id = a.outlet_id
-JOIN departments d   ON d.id = a.department_id
-LEFT JOIN talent_scores t    ON t.assessment_id = a.id
-LEFT JOIN nine_box_results n ON n.assessment_id = a.id
-WHERE a.status = 'SUBMITTED';
-
--- The official result per employee per cycle: the latest submitted MANAGER assessment.
--- (Self / peer / direct-report reviews are kept for 360 comparison but do not set the box.)
-CREATE VIEW IF NOT EXISTS v_official_results AS
-SELECT f.* FROM v_assessment_flat f
-WHERE f.reviewer_type = 'MANAGER'
-  AND f.assessment_id = (
-      SELECT MAX(a2.id) FROM assessments a2
-      WHERE a2.employee_id = f.employee_id AND a2.cycle_id = f.cycle_id
-        AND a2.reviewer_type = 'MANAGER' AND a2.status = 'SUBMITTED');
+-- Analytics views live in views.sql (dropped and re-created on start-up, after migrations).
 
 -- ---------------------------------------------------------------- 3.0 Personal Happiness & Growth Journey
 -- Collected ONLY on Self assessments. Kept in separate tables and never read by the talent
@@ -339,4 +315,110 @@ CREATE TABLE IF NOT EXISTS role_scores (
     score           REAL,
     level           TEXT,
     items_rated     INTEGER NOT NULL DEFAULT 0
+);
+
+-- ================================================================ V3.0
+-- Capability overrides per person (grant / remove on top of their permission level)
+CREATE TABLE IF NOT EXISTS user_capabilities (
+    user_id         INTEGER NOT NULL REFERENCES users(id),
+    capability      TEXT NOT NULL,
+    allowed         INTEGER NOT NULL,
+    updated_by      INTEGER,
+    updated_at      TEXT,
+    PRIMARY KEY (user_id, capability)
+);
+
+-- Append-only audit log
+CREATE TABLE IF NOT EXISTS audit_log (
+    id              INTEGER PRIMARY KEY,
+    at              TEXT NOT NULL,
+    user_id         INTEGER,
+    action          TEXT NOT NULL,
+    target_type     TEXT,
+    target_id       TEXT,
+    detail_json     TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_audit_at ON audit_log(at);
+
+-- Questionnaire versions: wording changes need explicit approval and create a new version
+CREATE TABLE IF NOT EXISTS questionnaire_versions (
+    version         TEXT PRIMARY KEY,
+    status          TEXT NOT NULL CHECK (status IN ('ACTIVE','RETIRED','PROPOSED')),
+    approved_by     INTEGER REFERENCES users(id),
+    approved_at     TEXT,
+    note            TEXT
+);
+
+-- Nine-Box calibration: system suggestion, manager proposal and final decision kept side by side.
+-- Rows are only ever added; the latest FINAL row per employee/cycle is the calibrated result.
+CREATE TABLE IF NOT EXISTS calibrations (
+    id              INTEGER PRIMARY KEY,
+    cycle_id        INTEGER NOT NULL REFERENCES review_cycles(id),
+    employee_id     INTEGER NOT NULL REFERENCES employees(id),
+    kind            TEXT NOT NULL CHECK (kind IN ('MANAGER_PROPOSED','FINAL')),
+    system_box      TEXT,                       -- system suggestion at the time of the decision
+    box_code        TEXT NOT NULL,
+    justification   TEXT NOT NULL CHECK (length(justification) <= 500),
+    decided_by      INTEGER NOT NULL REFERENCES users(id),
+    decided_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_calib ON calibrations(cycle_id, employee_id);
+
+-- Development tracking (strength, development area, action, owner, date, progress, follow-up)
+CREATE TABLE IF NOT EXISTS development_plans (
+    id              INTEGER PRIMARY KEY,
+    employee_id     INTEGER NOT NULL REFERENCES employees(id),
+    cycle_id        INTEGER NOT NULL REFERENCES review_cycles(id),
+    strength        TEXT,
+    development_area TEXT,
+    action          TEXT NOT NULL CHECK (length(action) <= 200),
+    responsible_employee_id INTEGER REFERENCES employees(id),
+    target_date     TEXT,
+    progress        TEXT NOT NULL DEFAULT 'NOT_STARTED' CHECK (progress IN ('NOT_STARTED','IN_PROGRESS','DONE','ON_HOLD')),
+    follow_up       TEXT CHECK (follow_up IS NULL OR length(follow_up) <= 200),
+    approval        TEXT NOT NULL DEFAULT 'PROPOSED' CHECK (approval IN ('PROPOSED','APPROVED','REJECTED')),
+    created_by      INTEGER REFERENCES users(id),
+    updated_at      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS development_history (
+    id              INTEGER PRIMARY KEY,
+    plan_id         INTEGER NOT NULL REFERENCES development_plans(id),
+    at              TEXT NOT NULL,
+    user_id         INTEGER,
+    snapshot_json   TEXT NOT NULL
+);
+
+-- Saved, unsubmitted answers for one assignment (reviewers row). Deleted on submission.
+CREATE TABLE IF NOT EXISTS assessment_drafts (
+    reviewer_id     INTEGER PRIMARY KEY REFERENCES reviewers(id),
+    payload_json    TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
+);
+
+-- Employee record changes (position, outlet, department, reporting line, status) — never overwritten
+CREATE TABLE IF NOT EXISTS employee_history (
+    id              INTEGER PRIMARY KEY,
+    employee_id     INTEGER NOT NULL REFERENCES employees(id),
+    at              TEXT NOT NULL,
+    user_id         INTEGER,
+    field           TEXT NOT NULL,
+    old_value       TEXT,
+    new_value       TEXT,
+    reason          TEXT
+);
+
+-- Question wording changes: proposed, then approved by a second person; approval creates a new version
+CREATE TABLE IF NOT EXISTS question_changes (
+    id              INTEGER PRIMARY KEY,
+    question_code   TEXT NOT NULL REFERENCES questions(code),
+    lang            TEXT NOT NULL,
+    old_text        TEXT,
+    new_text        TEXT NOT NULL,
+    reason          TEXT,
+    status          TEXT NOT NULL DEFAULT 'PROPOSED' CHECK (status IN ('PROPOSED','APPROVED','REJECTED')),
+    proposed_by     INTEGER NOT NULL,
+    proposed_at     TEXT NOT NULL,
+    decided_by      INTEGER,
+    decided_at      TEXT,
+    version         TEXT
 );

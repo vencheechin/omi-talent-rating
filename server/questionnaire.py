@@ -51,6 +51,16 @@ def role_section(rs):
 RATING_SCALE = [("5", 5), ("4", 4), ("3", 3), ("2", 2), ("1", 1), ("NO", None)]
 RATING_VALUES = dict(RATING_SCALE)
 
+# Version of the question set in use; stored on every assessment. A wording change approved in the
+# Admin Portal creates the next version (questionnaire_versions); history keeps the old wording.
+VERSION = "2026.1"
+
+# V3.0 6.2: a rating of 1 or 5 needs evidence: a type and a short note
+EVIDENCE_REQUIRED = ("1", "5")
+EVIDENCE_TYPES = ["DIRECT_OBSERVATION", "KPI_RECORD", "CUSTOMER_FEEDBACK", "SOP_QUALITY_RECORD",
+                  "COACHING_TRAINING_RECORD", "PROJECT_RESULT", "OTHER_DOCUMENTED"]
+EVIDENCE_NOTE_MAX = 200
+
 # Positions: code, rank, is_oic_or_above, is_area_manager
 POSITIONS = [
     ("FOH", 1, 0, 0),

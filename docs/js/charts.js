@@ -1,6 +1,6 @@
 // Dependency-free SVG / HTML charts.
-import { esc, fmt, boxTone } from "./ui.js?v=9c8f8f932e26";
-import { t } from "./i18n.js?v=9c8f8f932e26";
+import { esc, fmt, boxTone } from "./ui.js?v=2eb1fec72ff3";
+import { t } from "./i18n.js?v=2eb1fec72ff3";
 
 /** Multi-series line chart. series: [{key, label, values:[number|null]}], x: [label] */
 export function lineChart(series, x, { min = 1, max = 5, height = 220, refLines = [3.2, 4.2] } = {}) {

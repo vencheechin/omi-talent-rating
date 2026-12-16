@@ -64,6 +64,7 @@
 import sys, json
 sys.path.insert(0, "/omi/server")
 import app
+app.DEMO = True   # public demo: password-free account picker
 app.open_db("${DB_PATH}")
 def handle(method, path, auth, body):
     status, payload = app.dispatch(method, path, auth, body.encode("utf-8"))
@@ -95,13 +96,22 @@ def handle(method, path, auth, body):
     await ready;
     const me = run("GET", "/api/me", auth), meta = run("GET", "/api/meta", auth);
     if (!me || !meta) return;
+    const caps = me.caps || [];
+    const orgWide = caps.includes("VIEW_ORG");
     const c = meta.latest_cycle_id, e = me.employee_id, q = "cycle_id=" + c;
-    const paths = ["/api/org/chart", "/api/assessments?limit=300", "/api/employees?assessable=1", "/api/employees/" + e,
-      "/api/assessments?employee_id=" + e, "/api/employees/" + e + "/360", "/api/settings",
-      "/api/happiness/heatmap?" + q + "&by=department", "/api/happiness/trend?grain=Q", "/api/happiness/interests?" + q,
-      "/api/happiness/mastery?" + q];
+    const rq = "cycle_id=" + (orgWide ? c : meta.latest_released_cycle_id);
+    const paths = ["/api/my/summary", "/api/my/tasks", "/api/my/history", "/api/org/chart", "/api/employees/" + e,
+      "/api/assessments?employee_id=" + e, "/api/employees/" + e + "/360"];
+    if (me.has_team) paths.push("/api/my/team");
+    if (me.is_admin) {
+      paths.unshift("/api/admin/overview?" + q, "/api/admin/ninebox?" + q, "/api/admin/cycles", "/api/settings");
+    }
+    if (caps.includes("HAPPINESS_AGGREGATE")) {
+      paths.push("/api/happiness/heatmap?" + q + "&by=department", "/api/happiness/trend?grain=Q", "/api/happiness/interests?" + q,
+        "/api/happiness/mastery?" + q);
+    }
     if (me.can_view_dashboards) {
-      paths.unshift(...["distribution", "culture", "pipeline", "risk"].map((d) => "/api/dashboard/" + d + "?" + q + "&by=outlet"),
+      paths.push(...["distribution", "culture", "pipeline", "risk"].map((d) => "/api/dashboard/" + d + "?" + rq + "&by=outlet"),
         "/api/dashboard/trend?grain=Q", "/api/employees");
     }
     for (const p of paths) {

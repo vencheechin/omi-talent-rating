@@ -138,7 +138,7 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
                SUM(a.reviewer_type = 'SELF') AS n_self, SUM(a.reviewer_type = 'MANAGER') AS n_manager,
                SUM(a.reviewer_type = 'PEER') AS n_peer, SUM(a.reviewer_type = 'DIRECT_REPORT') AS n_direct_report
         FROM assessments a JOIN review_cycles c ON c.id = a.cycle_id
-        WHERE a.employee_id = ? AND a.status = 'SUBMITTED'
+        WHERE a.employee_id = ? AND a.status = 'SUBMITTED' AND a.superseded_by IS NULL
         GROUP BY c.id ORDER BY c.start_date DESC, c.id DESC""", (employee_id,))
     if not cycles:
         return {"cycles": [], "cycle_id": None}
@@ -156,7 +156,7 @@ def build_report(con, employee_id, cycle_id, viewer_employee_id):
         LEFT JOIN talent_scores t ON t.assessment_id = a.id
         LEFT JOIN role_scores rs ON rs.assessment_id = a.id
         LEFT JOIN nine_box_results n ON n.assessment_id = a.id
-        WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED'
+        WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED' AND a.superseded_by IS NULL
         ORDER BY CASE a.reviewer_type WHEN 'SELF' THEN 1 WHEN 'MANAGER' THEN 2 WHEN 'PEER' THEN 3 ELSE 4 END, a.id""",
               (employee_id, cycle_id))
     import settings
