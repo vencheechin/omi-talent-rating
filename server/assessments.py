@@ -1,0 +1,149 @@
+"""Assessment validation, scoring and persistence."""
+import json
+
+import growth
+import questionnaire as qn
+import scoring
+from db import now, one, rows
+
+
+class ValidationError(Exception):
+    def __init__(self, errors):
+        super().__init__("validation failed")
+        self.errors = errors
+
+
+def position_row(con, code):
+    return one(con, "SELECT * FROM positions WHERE code = ?", (code,))
+
+
+def ratings_from_codes(answers, question_codes):
+    """answers: {question_code: rating_code}. Returns {question_code: int|None}."""
+    return {q: qn.RATING_VALUES.get(answers.get(q)) for q in question_codes}
+
+
+def preview(con, payload):
+    pos = position_row(con, payload.get("position_code") or "") or {"is_oic_or_above": 0, "is_area_manager": 0}
+    codes = qn.questions_for_position(pos)
+    answers = payload.get("answers") or {}
+    return scoring.score_assessment(ratings_from_codes(answers, codes))
+
+
+def validate(con, payload):
+    errs = {}
+    def need(field, sql, args):
+        if not payload.get(field) or not one(con, sql, args):
+            errs[field] = "required"
+    need("employee_id", "SELECT id FROM employees WHERE id = ?", (payload.get("employee_id"),))
+    need("outlet_id", "SELECT id FROM outlets WHERE id = ?", (payload.get("outlet_id"),))
+    need("department_id", "SELECT id FROM departments WHERE id = ?", (payload.get("department_id"),))
+    need("position_code", "SELECT code FROM positions WHERE code = ?", (payload.get("position_code"),))
+    need("reviewer_type", "SELECT code FROM reviewer_types WHERE code = ?", (payload.get("reviewer_type"),))
+    need("period", "SELECT 1 WHERE ? IN ('Q1','Q2','Q3','Q4','H1','H2')", (payload.get("period"),))
+    need("year", "SELECT 1 WHERE CAST(? AS INTEGER) BETWEEN 2020 AND 2100", (payload.get("year"),))
+    need("biggest_strength", "SELECT code FROM strength_options WHERE code = ?", (payload.get("biggest_strength"),))
+    need("biggest_development", "SELECT code FROM strength_options WHERE code = ?", (payload.get("biggest_development"),))
+    for f in ("outstanding_example", "development_example"):
+        v = payload.get(f) or ""
+        if len(v) > qn.TEXT_FIELD_MAX:
+            errs[f] = "too_long"
+    pos = position_row(con, payload.get("position_code") or "")
+    answers = payload.get("answers") or {}
+    if pos:
+        for q in qn.questions_for_position(pos):
+            if answers.get(q) not in qn.RATING_VALUES:
+                errs["q." + q] = "required"
+    # Section 3.0 (Self only) — validated and stored separately; never part of talent scoring
+    errs.update(growth.validate(payload.get("reviewer_type"), payload.get("growth")))
+    if errs:
+        raise ValidationError(errs)
+    return pos
+
+
+def get_or_create_cycle(con, year, period):
+    year = int(year)
+    c = one(con, "SELECT * FROM review_cycles WHERE year = ? AND period = ?", (year, period))
+    if c:
+        return c["id"]
+    starts = {"Q1": ("01-01", "03-31"), "Q2": ("04-01", "06-30"), "Q3": ("07-01", "09-30"),
+              "Q4": ("10-01", "12-31"), "H1": ("01-01", "06-30"), "H2": ("07-01", "12-31")}[period]
+    cur = con.execute("INSERT INTO review_cycles(year, period, start_date, end_date) VALUES (?,?,?,?)",
+                      (year, period, "%d-%s" % (year, starts[0]), "%d-%s" % (year, starts[1])))
+    return cur.lastrowid
+
+
+def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh=True):
+    """Validate, score and store one submitted assessment. Returns new assessment id."""
+    pos = validate(con, payload)
+    cycle_id = get_or_create_cycle(con, payload["year"], payload["period"])
+    codes = qn.questions_for_position(pos)
+    answers = payload["answers"]
+    ts = submitted_at or now()
+    cur = con.execute("""
+        INSERT INTO assessments(cycle_id, employee_id, reviewer_employee_id, reviewer_type, outlet_id,
+            department_id, position_code, biggest_strength, biggest_development, outstanding_example,
+            development_example, status, created_by_user_id, submitted_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?)""", (
+        cycle_id, int(payload["employee_id"]), reviewer_employee_id, payload["reviewer_type"],
+        int(payload["outlet_id"]), int(payload["department_id"]), payload["position_code"],
+        payload["biggest_strength"], payload["biggest_development"],
+        (payload.get("outstanding_example") or "").strip() or None,
+        (payload.get("development_example") or "").strip() or None, user_id, ts))
+    aid = cur.lastrowid
+    con.executemany(
+        "INSERT INTO responses(assessment_id, question_code, rating_code, rating_value) VALUES (?,?,?,?)",
+        [(aid, q, answers[q], qn.RATING_VALUES[answers[q]]) for q in codes])
+    write_scores(con, aid, scoring.score_assessment(ratings_from_codes(answers, codes)))
+    if payload["reviewer_type"] == "SELF":
+        growth.save(con, aid, payload["growth"])
+    con.execute("INSERT INTO assessment_history(assessment_id, action, user_id, at, payload_json) VALUES (?,?,?,?,?)",
+                (aid, "SUBMITTED", user_id, ts, json.dumps({"answers": answers, "growth": payload.get("growth")})))
+    con.execute("""UPDATE reviewers SET status='COMPLETED', assessment_id=? WHERE cycle_id=? AND employee_id=?
+                   AND reviewer_employee_id=? AND reviewer_type=?""",
+                (aid, cycle_id, int(payload["employee_id"]), reviewer_employee_id, payload["reviewer_type"]))
+    if refresh:
+        import analytics
+        analytics.refresh_aggregations(con, cycle_id)
+    return aid
+
+
+def write_scores(con, aid, res):
+    t, nb, risk = res["talent"], res["nine_box"], res["risk"]
+    con.execute("DELETE FROM culture_scores WHERE assessment_id = ?", (aid,))
+    con.executemany("INSERT INTO culture_scores(assessment_id, dimension, score, items_rated) VALUES (?,?,?,?)",
+                    [(aid, d, v["score"], v["items_rated"]) for d, v in res["culture"].items()])
+    con.execute("""INSERT OR REPLACE INTO talent_scores(assessment_id, mindset, passion, ability, leadership,
+                   area_manager, a9, mindset_level, passion_level, ability_level) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (aid, t["mindset"], t["passion"], t["ability"], t["leadership"], t["area_manager"], t["a9"],
+                 t["mindset_level"], t["passion_level"], t["ability_level"]))
+    con.execute("""INSERT OR REPLACE INTO nine_box_results(assessment_id, box_code, core_gate_passed,
+                   core_gate_fail_reasons, culture_risk, severe_culture_risk, culture_risk_reasons)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (aid, nb["box"], int(nb["core_gate_passed"]), json.dumps(nb["core_gate_fail_reasons"]),
+                 int(risk["culture_risk"]), int(risk["severe"]), json.dumps(risk["reasons"])))
+
+
+def detail(con, aid):
+    a = one(con, """
+        SELECT a.*, c.year, c.period, e.full_name AS employee_name, e.employee_no,
+               r.full_name AS reviewer_name, o.name AS outlet_name, o.country_code, d.code AS department_code
+        FROM assessments a
+        JOIN review_cycles c ON c.id = a.cycle_id
+        JOIN employees e ON e.id = a.employee_id
+        JOIN employees r ON r.id = a.reviewer_employee_id
+        JOIN outlets o ON o.id = a.outlet_id
+        JOIN departments d ON d.id = a.department_id
+        WHERE a.id = ?""", (aid,))
+    if not a:
+        return None
+    a["responses"] = {r["question_code"]: r["rating_code"] for r in
+                      rows(con, "SELECT question_code, rating_code FROM responses WHERE assessment_id = ?", (aid,))}
+    a["culture"] = {r["dimension"]: r["score"] for r in
+                    rows(con, "SELECT dimension, score FROM culture_scores WHERE assessment_id = ?", (aid,))}
+    a["talent"] = one(con, "SELECT * FROM talent_scores WHERE assessment_id = ?", (aid,))
+    nb = one(con, "SELECT * FROM nine_box_results WHERE assessment_id = ?", (aid,)) or {}
+    for k in ("core_gate_fail_reasons", "culture_risk_reasons"):
+        nb[k] = json.loads(nb.get(k) or "[]")
+    a["nine_box"] = nb
+    a["growth"] = growth.load(con, aid) if a["reviewer_type"] == "SELF" else None
+    return a

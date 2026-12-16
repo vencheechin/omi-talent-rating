@@ -1,0 +1,112 @@
+// Assessment list and single assessment report.
+import { t } from "../i18n.js";
+import { get } from "../api.js";
+import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js";
+import { growthPanel } from "./happiness.js";
+
+let filterCycle = "";
+
+export async function renderList(main, _p, ctx) {
+  const { meta } = ctx;
+  main.innerHTML = `<div class="page-head"><h1>${esc(t("list.title"))}</h1>
+    <div class="filters"><label>${esc(t("common.cycle"))}
+      <select id="cyc" class="input">${options(meta.cycles.map((c) => ({ value: c.id, label: cycleLabel(c) })), filterCycle, null, { placeholder: false })}</select></label>
+      <a class="btn" href="#/assess/new">+ ${esc(t("nav.new"))}</a></div></div>
+    <div id="tbl" class="card"><p class="muted pad">${esc(t("common.loading"))}</p></div>`;
+  const sel = main.querySelector("#cyc");
+  sel.insertAdjacentHTML("afterbegin", `<option value="">${esc(t("list.all_cycles"))}</option>`);
+  sel.value = filterCycle;
+  sel.onchange = () => { filterCycle = sel.value; load(); };
+  async function load() {
+    const data = await get("/api/assessments?limit=300" + (filterCycle ? "&cycle_id=" + filterCycle : ""));
+    const el = main.querySelector("#tbl");
+    if (!data.length) { el.innerHTML = `<p class="muted pad">${esc(t("list.empty"))}</p>`; return; }
+    el.innerHTML = `<div class="tscroll"><table class="tbl">
+      <thead><tr><th>${esc(t("common.employee"))}</th><th>${esc(t("common.cycle"))}</th><th>${esc(t("common.reviewer_type"))}</th>
+      <th class="hide-sm">${esc(t("common.reviewer"))}</th><th class="hide-sm">${esc(t("common.outlet"))}</th>
+      <th class="num">${esc(t("talent.mindset"))}</th><th class="num">${esc(t("talent.passion"))}</th><th class="num">${esc(t("talent.ability"))}</th>
+      <th>${esc(t("report.nine_box"))}</th></tr></thead><tbody>
+      ${data.map((a) => `<tr class="click" data-href="#/assessment/${a.id}">
+        <td><a href="#/assessment/${a.id}">${esc(a.employee_name)}</a><small class="sub">${esc(t("position." + a.position_code))}</small></td>
+        <td class="nowrap">${a.year} ${esc(a.period)}</td><td>${esc(t("reviewer." + a.reviewer_type))}</td>
+        <td class="hide-sm">${a.reviewer_name ? esc(a.reviewer_name) : `<i class="muted">${esc(t("common.anonymous"))}</i>`}</td>
+        <td class="hide-sm">${esc(a.outlet_name)}</td>
+        <td class="num">${fmt(a.mindset)}</td><td class="num">${fmt(a.passion)}</td><td class="num">${fmt(a.ability)}</td>
+        <td>${boxChip(a.box_code)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+    el.querySelectorAll("tr.click").forEach((tr) => tr.onclick = (e) => {
+      if (!e.target.closest("a")) location.hash = tr.dataset.href;
+    });
+  }
+  await load();
+}
+
+export function scoreTiles(talent) {
+  const tile = (k) => {
+    const v = talent ? talent[k] : null;
+    return `<div class="tile"><span class="tile-k">${esc(t("talent." + k))}</span>
+      <span class="tile-sub">${esc(t("talent." + k + ".sub"))}</span>
+      <span class="tile-v">${fmt(v)}</span>${levelChip(levelOf(v))}</div>`;
+  };
+  return `<div class="tiles">${tile("mindset")}${tile("passion")}${tile("ability")}</div>`;
+}
+
+export function cultureBars(culture) {
+  const dims = ["ALTRUISM", "GRATITUDE", "GROWTH_MINDSET", "NVC", "LONG_TERM_THINKING", "CULTURE_INFLUENCE",
+    "OWNERSHIP", "VALUE_CREATION", "TALENT_DEVELOPMENT"];
+  return `<ul class="bars">${dims.map((d) => {
+    const v = culture[d];
+    const w = v == null ? 0 : (v / 5) * 100;
+    return `<li><span class="bars-l">${esc(t("dim." + d))}</span>
+      <span class="bars-t"><span class="bars-f lvl-bg-${(levelOf(v) || "none").toLowerCase()}" style="width:${w}%"></span>
+      <i class="tick" style="left:${(3.2 / 5) * 100}%"></i><i class="tick" style="left:${(4.2 / 5) * 100}%"></i></span>
+      <span class="bars-v">${fmt(v)}</span></li>`;
+  }).join("")}</ul>`;
+}
+
+export function gateAndRisk(nb) {
+  const reasons = (nb.core_gate_fail_reasons || []);
+  const risk = (nb.culture_risk_reasons || nb.reasons || []);
+  const riskText = (r) => {
+    const m = r.match(/^(SEVERE_ITEM|LOW_ITEM|LOW_DIM)_(.+)$/);
+    if (!m) return r;
+    return t("risk." + m[1], { q: m[2], dim: t("dim." + m[2]) });
+  };
+  return `<div class="gate ${reasons.length ? "gate-no" : "gate-ok"}"><b>${esc(t("gate.title"))}</b>
+      <p>${esc(reasons.length ? t("gate.failed") : t("gate.passed"))}</p>
+      ${reasons.length ? `<ul>${reasons.map((r) => `<li>${esc(t("gate." + r))}</li>`).join("")}</ul>` : ""}</div>
+    <div class="gate ${risk.length ? "gate-warn" : "gate-ok"}"><b>${esc(t("risk.title"))}</b>
+      ${risk.length ? `<ul>${risk.map((r) => `<li>${esc(riskText(r))}</li>`).join("")}</ul>` : `<p>${esc(t("risk.none"))}</p>`}</div>`;
+}
+
+export async function renderReport(main, [id], ctx) {
+  const a = await get("/api/assessments/" + id);
+  const sections = ctx.meta.sections.filter((s) => s.questions.some((q) => q in a.responses));
+  main.innerHTML = `<div class="page-head"><div><a class="back" href="#/assessments">← ${esc(t("common.back"))}</a>
+      <h1>${esc(a.employee_name)}</h1>
+      <p class="muted">${esc(t("report.title"))} · ${a.year} ${esc(t("period." + a.period))} · ${esc(t("reviewer." + a.reviewer_type))}
+      ${a.reviewer_name ? " · " + esc(a.reviewer_name) : ""}</p>
+      <p class="meta-line">${esc(t("position." + a.position_code))} · ${esc(a.outlet_name)} · ${esc(t("department." + a.department_code))} · ${esc(t("country." + a.country_code))}</p></div>
+      <div class="head-r"><a class="btn-ghost" href="#/employee/${a.employee_id}">${esc(t("report.history"))} →</a>
+      <a class="btn" href="#/360/${a.employee_id}">${esc(t("ts.view"))}</a></div></div>
+    <div class="grid2">
+      <section class="card"><h2>${esc(t("report.talent"))}</h2>${scoreTiles(a.talent)}
+        ${a.talent && a.talent.leadership != null ? `<p class="extra">${esc(t("talent.leadership"))}: <b>${fmt(a.talent.leadership)}</b></p>` : ""}
+        ${a.talent && a.talent.area_manager != null ? `<p class="extra">${esc(t("talent.area_manager"))}: <b>${fmt(a.talent.area_manager)}</b></p>` : ""}
+      </section>
+      <section class="card"><h2>${esc(t("report.nine_box"))} ${boxChip(a.nine_box.box_code)}</h2>${nineBoxGrid(a.nine_box.box_code)}</section>
+      <section class="card"><h2>${esc(t("report.culture"))}</h2>${cultureBars(a.culture)}</section>
+      <section class="card">${gateAndRisk(a.nine_box)}
+        <h3>${esc(t("form.biggest_strength"))}</h3><p>${esc(t("dim." + a.biggest_strength))}</p>
+        <h3>${esc(t("form.biggest_development"))}</h3><p>${esc(t("dim." + a.biggest_development))}</p>
+        ${a.outstanding_example ? `<h3>${esc(t("form.outstanding_example"))}</h3><p class="quote">${esc(a.outstanding_example)}</p>` : ""}
+        ${a.development_example ? `<h3>${esc(t("form.development_example"))}</h3><p class="quote">${esc(a.development_example)}</p>` : ""}
+      </section>
+    </div>
+    ${a.growth ? growthPanel(Object.assign({}, a.growth, { year: a.year, period: a.period, history: [] }), true) : ""}
+    <section class="card"><h2>${esc(t("report.responses"))}</h2>
+      ${sections.map((s) => `<h3 class="sec-h">${esc(t("section.letter." + s.code))} · ${esc(t("section." + s.code))}</h3>
+        <ol class="resp">${s.questions.map((q) => `<li><span class="qc">${q}</span><span class="qt">${esc(t("q." + q))}</span>
+          <span class="rv rv-${a.responses[q]}">${esc(a.responses[q] === "NO" ? t("rating.short.NO") : a.responses[q])}</span></li>`).join("")}</ol>`).join("")}
+    </section>`;
+}

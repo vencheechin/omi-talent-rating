@@ -1,0 +1,132 @@
+# OMI Talent Rating System — v1.0
+
+Responsive web app (desktop + mobile) for OMI talent assessments, scoring, Nine Box and HQ dashboards,
+in English and 简体中文 (Traditional Chinese was removed at HQ request; `i18n/zh-Hant.json` is kept but not loaded).
+
+## Run it
+
+Needs only Python 3.9+ (no packages, no build step).
+
+```bash
+python3 server/app.py --port 8860 --db data/omi.db --seed
+```
+
+Open http://127.0.0.1:8860. `--seed` loads a fictional demo organisation (101 people, 9 outlets in
+OMI HQ plus OMI 380, OMI Chatswood, OMI Chadstone and OMI Canberra (Australia), 2 years of quarterly assessments) into an empty database. Sign-in is a **demo account
+picker**. Replace `/api/demo-users` + `/api/login` with company SSO before real use.
+
+Tests: `python3 -m unittest discover -s tests`
+
+## Structure
+
+| Path | What it is |
+|---|---|
+| `server/schema.sql` | All tables (codes only, no display text) + analytics views |
+| `server/questionnaire.py` | Questions, sections, conditions, dropdown option codes |
+| `server/scoring.py` | Culture / talent scores, thresholds, Core Talent rule, Nine Box. Pure functions |
+| `server/access.py` | Role scope (Employee → CEO) |
+| `server/assessments.py` | Validate, score, store; audit history |
+| `server/analytics.py` | The 5 dashboards + `dashboard_aggregations` snapshot |
+| `server/app.py` | JSON API (`/api/...`) + static web server |
+| `i18n/en.json`, `zh-Hans.json`, `zh-Hant.json` | **All** wording. Loaded into the `translations` table at start-up |
+| `web/` | Front end (vanilla JS modules, no framework, no build) |
+
+### Language
+Every label, question, option, report and dashboard string comes from the dictionaries. Business data
+stores codes (`CORE_TALENT`, `OIC`, `M3`…), never text. The language switch re-renders instantly and
+keeps a half-filled assessment. To change wording, edit the JSON and restart. `tests/test_i18n.py`
+fails if a language is missing a key.
+
+### Roles
+| Role | Sees | Can assess |
+|---|---|---|
+| Employee | own assessments | Self; Peer (same outlet/department); Direct Report (upward, own manager) |
+| Manager | self + whole downline | Manager review of direct reports |
+| Department Manager | own department (+ grants) | Manager review within scope |
+| DIC | granted departments + outlets (`user_scopes`) | same |
+| COO | everything | same |
+| CEO | everything + data export | same |
+
+Peer and upward reviews are anonymous to the person reviewed.
+
+### Official result
+An employee can have Self / Manager / Peer / Direct Report assessments in one cycle. **Dashboards use the
+latest Manager assessment** per employee per cycle (`v_official_results`). The others are stored and
+scored for 360 comparison.
+
+### Data for HQ and future AI
+- Every answer is structured (dropdowns). The only free text is two optional 200-character fields.
+- `v_assessment_flat`: one row per assessment with every score. `/api/export/assessments` (COO/CEO) returns it as JSON.
+- `dashboard_aggregations` is refreshed on every submit (per cycle × org/outlet/department/country).
+- Organisation fields are snapshotted on each assessment, so history survives transfers and promotions.
+- `assessment_history` keeps the submitted answers for audit and re-scoring.
+
+### Moving to the cloud / PostgreSQL
+The schema is portable SQL. Swap `INTEGER PRIMARY KEY` → `GENERATED ALWAYS AS IDENTITY`, `TEXT` dates →
+`TIMESTAMPTZ`, and replace the single SQLite lock in `app.py` with a connection pool. The API is
+token-based and returns JSON, so a mobile app can use it as-is.
+
+## Online demo (GitHub Pages)
+**https://vencheechin.github.io/omi-talent-rating/**
+
+`docs/` is a static build: the same Python API (`server/*.py`) runs in the browser with Pyodide,
+on a pre-seeded demo database. Nothing is sent to a server. Each visitor has their own copy, saved in that
+browser, so two people do not see each other's entries. Add `?reset` to the address to start again from the demo data.
+Rebuild after any change with `python3 tools/build_pages.py`, then commit `docs/`.
+For a shared database, run `server/app.py` on a cloud host instead (see "Cloud / database ready").
+
+## 360° assessment
+Every employee profile has a **360° view** (`#/360/<id>`) comparing Self, Manager, Peer and Subordinate
+(Direct Report) ratings for one cycle:
+- **Individual ratings**: every rater's answer to every question, and each rater's own scores and Nine Box.
+- **Average ratings** per group, with the number of raters and the spread within the group (±).
+- **Variance between groups**: Gap = Self − Others, and Spread = highest − lowest group average.
+- **Alignment score** (0–100): 100 − 25 × the average absolute Self-vs-Others gap across all questions.
+  Shown overall and per section.
+- **Blind-spot detection**: *Blind spot* (self 1.0+ higher than others), *Hidden strength* (others 1.0+ higher),
+  *Agreed strength* (both ≥ 4.20), *Agreed development area* (both < 3.20).
+- "Others" weights the Manager, Peer and Subordinate groups equally.
+- Peer and subordinate raters are anonymous to the person being reviewed. Managers in scope see names.
+
+The 360° view is analysis only. It never changes an assessment's scores or the official (Manager) result.
+Its settings are in `server/three_sixty.py` (marked `CONFIRM`).
+
+## 3.0 Personal Happiness & Growth Journey
+- Shown **only when Reviewer Type = Self**. The server refuses it on any other reviewer type.
+- Stored in separate tables (`wealth_responses`, `growth_profiles`, `growth_skills`). `scoring.py` never reads them,
+  so Mindset, Passion, Ability, Nine Box and talent classification are unaffected (a test checks this).
+- All dropdowns are required on a Self assessment. Additional skills: 0–5 checkboxes.
+- **Personal Happiness Dashboard** (`#/happy/...`): Five Types of Wealth heat map (filter by outlet, department,
+  position, country), wealth trends (quarter / half / year), growth interest, Master In One progress by department.
+- **Permissions (narrower than talent data):** Employee = self; Manager = self + direct reports only;
+  Department Manager / DIC = their department(s); COO / CEO = organisation. Someone outside this scope sees a
+  "not visible" note on the profile and no Section 3.0 on the assessment report.
+- Employee profiles show **Talent Rating** and **Personal Growth** as separate panels.
+
+## Demo test chain
+OMI 380: **Ven** (Area Manager) → **Ray** (OIC) → **Albus** (Supervisor) → FOH team. Albus has a full 360
+(self, manager, 3 peers, 4 subordinates). She rates her Mindset well above how others see it (blind spots) and her
+Ability below (hidden strengths).
+
+## Items for HQ to confirm
+
+The finalised model in the specification is implemented unchanged. The specification does not state the
+items below. Each one is a single setting in `server/scoring.py` (marked `CONFIRM`):
+
+1. **Nine Box axes.** The grid uses Mindset (rows) × Ability (columns), in the order the boxes are listed
+   (Core Talent, Potential Stock, Seedling / Main Force, Reliable Member, Learner / High Risk Talent,
+   Clock-In Group, Mismatch Talent). This matches "High Risk = Low Mindset, High Ability".
+2. **Failed Core Talent rule.** Someone in the Core Talent cell who fails the rule (Passion < 4.2,
+   A9 < 4.0 or not observed, or severe culture risk) is placed in **Potential Stock**.
+3. **Severe culture risk** = any Mindset item (M1–M6) rated 1.
+4. **Culture risk** (High Risk dashboard) = any Mindset item rated 2 or below, or any of the six culture
+   dimensions below 3.20.
+5. **N/O** answers are left out of every average. If every source item is N/O, the score is blank.
+6. **Turnover risk and pipeline readiness** are not in the questionnaire. Managers set them on the
+   High Risk and Talent Pipeline dashboards (tables `turnover_risk`, `talent_pipeline`).
+7. **Chinese names of the Nine Box boxes** (核心人才, 潜力股, 幼苗, 主力军, 可靠成员, 学习者, 高风险人才,
+   打卡族, 错配人才) should be checked against OMI's own Chinese terms.
+
+## Branding
+Colours and fonts follow the OMI Branding Style Guide (05 Oct 2026 edition): Cream, Navy, Olive,
+Ochre, Garamond / Noto Serif. They are all CSS variables at the top of `web/css/app.css`.

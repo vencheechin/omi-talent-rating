@@ -1,0 +1,258 @@
+"""Demo data: a fictional organisation with two years of quarterly assessments.
+Run automatically by `app.py --seed` on an empty database."""
+import random
+
+import analytics
+import assessments
+import growth
+import questionnaire as qn
+from db import rows
+
+COUNTRIES = ["AU"]
+DEPARTMENTS = ["MANAGEMENT", "OPERATIONS", "SERVICE", "KITCHEN", "HR", "FINANCE", "TRAINING", "MARKETING"]
+OUTLETS = [  # code, name, country, is_hq
+    ("HQ", "OMI HQ", "AU", 1),
+    ("AU01", "OMI 380", "AU", 0), ("AU02", "OMI Chatswood", "AU", 0),
+    ("AU03", "OMI Chadstone", "AU", 0), ("AU04", "OMI Canberra", "AU", 0),
+]
+SURNAMES = ["Tan", "Lim", "Lee", "Ng", "Wong", "Chan", "Goh", "Ong", "Teo", "Koh", "Chua", "Ho", "Yeo", "Low",
+            "Sim", "Chong", "Lau", "Chen", "Wang", "Zhang", "Liu", "Kumar", "Rahman", "Ismail", "Abdullah"]
+GIVEN = ["Wei Ming", "Mei Ling", "Jun Hao", "Xin Yi", "Kai Wen", "Hui Min", "Jia Hui", "Zhi Hao", "Siew Lan",
+         "Aaron", "Bryan", "Chloe", "Daniel", "Elaine", "Faith", "Gabriel", "Hannah", "Ivan", "Jasmine",
+         "Kelvin", "Lydia", "Marcus", "Nicole", "Priya", "Rizal", "Siti", "Farah", "Arjun", "Yong Jie", "Li Na"]
+CYCLES = [(2025, "Q1"), (2025, "Q2"), (2025, "Q3"), (2025, "Q4"),
+          (2026, "Q1"), (2026, "Q2"), (2026, "Q3"), (2026, "Q4")]
+EXAMPLES = ["Covered two extra shifts during peak season and trained a new hire.",
+            "Proposed a new prep checklist that cut wastage.",
+            "Calmly resolved a customer complaint and followed up the next day.",
+            "Shared the closing SOP with the new outlet team."]
+DEV_EXAMPLES = ["Needs to give feedback earlier instead of waiting for issues to grow.",
+                "Should share knowledge with juniors more often.",
+                "Can improve follow-through on agreed actions."]
+
+
+def run(con, rng_seed=7):
+    rng = random.Random(rng_seed)
+    used = set()
+
+    def name():
+        while True:
+            n = "%s %s" % (rng.choice(SURNAMES), rng.choice(GIVEN))
+            if n not in used:
+                used.add(n)
+                return n
+
+    for c in COUNTRIES:
+        con.execute("INSERT OR IGNORE INTO countries(code) VALUES (?)", (c,))
+    dept = {}
+    for d in DEPARTMENTS:
+        dept[d] = con.execute("INSERT INTO departments(code) VALUES (?)", (d,)).lastrowid
+    outlet = {}
+    for code, nm, cc, hq in OUTLETS:
+        outlet[code] = con.execute("INSERT INTO outlets(code, name, country_code, is_hq) VALUES (?,?,?,?)",
+                                   (code, nm, cc, hq)).lastrowid
+    counter = [0]
+    people = []   # (emp_id, role, traits)
+
+    def emp(outlet_code, dept_code, pos, manager, role, archetype=None, full_name=None):
+        counter[0] += 1
+        eid = con.execute("""INSERT INTO employees(employee_no, full_name, outlet_id, department_id, position_code,
+                             manager_id, hire_date) VALUES (?,?,?,?,?,?,?)""",
+                          ("E%04d" % counter[0], full_name or name(), outlet[outlet_code], dept[dept_code], pos, manager,
+                           "%d-%02d-01" % (rng.randint(2015, 2024), rng.randint(1, 12)))).lastrowid
+        uid = con.execute("INSERT INTO users(employee_id, role) VALUES (?,?)", (eid, role)).lastrowid
+        people.append({"id": eid, "uid": uid, "pos": pos, "manager": manager, "traits": traits(archetype),
+                       "named": bool(full_name)})
+        return eid, uid
+
+    def traits(arch):
+        base = {"core": (4.6, 4.6, 4.6), "risk": (2.6, 3.6, 4.6), "seed": (4.5, 4.4, 2.8),
+                "weak": (2.7, 2.8, 2.8)}.get(arch)
+        if not base:
+            base = tuple(rng.uniform(3.0, 4.6) for _ in range(3))
+        drift = rng.uniform(-0.06, 0.1)
+        g = rng.gauss(0.25, 0.3)           # how generously this person rates themselves
+        return {"m": base[0], "p": base[1], "a": base[2], "drift": drift,
+                "self": {"M": g, "P": g, "A": g, "L": g, "AM": g}, "sub": rng.gauss(-0.05, 0.25), "items": {}}
+
+    ceo, ceo_u = emp("HQ", "MANAGEMENT", "EXECUTIVE", None, "CEO")
+    coo, coo_u = emp("HQ", "MANAGEMENT", "EXECUTIVE", ceo, "COO", "core")
+    dic_sg, dic_sg_u = emp("HQ", "OPERATIONS", "DIC", coo, "DIC", "core")
+    dic_int, dic_int_u = emp("HQ", "OPERATIONS", "DIC", coo, "DIC")
+    for o in ("AU01", "AU02"):
+        con.execute("INSERT INTO user_scopes VALUES (?, 'OUTLET', ?)", (dic_sg_u, outlet[o]))
+    for o in ("AU03", "AU04"):
+        con.execute("INSERT INTO user_scopes VALUES (?, 'OUTLET', ?)", (dic_int_u, outlet[o]))
+    for d in ("OPERATIONS", "TRAINING"):
+        con.execute("INSERT INTO user_scopes VALUES (?, 'DEPARTMENT', ?)", (dic_sg_u, dept[d]))
+
+    for d in ("HR", "FINANCE", "TRAINING", "MARKETING"):
+        mgr, _ = emp("HQ", d, "HQ_MANAGER", coo, "DEPT_MANAGER")
+        for _ in range(rng.randint(2, 3)):
+            emp("HQ", d, "HQ_STAFF", mgr, "EMPLOYEE")
+
+    # Named test chain at OMI 380: Ven (Area Manager) -> Ray (OIC) -> Albus (Supervisor) -> FOH team
+    areas = [(dic_sg, ["AU01", "AU02", "AU03", "AU04"])]
+    for ai, (dic, outs) in enumerate(areas):
+        am, _ = emp("HQ", "OPERATIONS", "AREA_MANAGER", dic, "MANAGER", rng.choice([None, "core"]),
+                    full_name="Ven" if ai == 0 else None)
+        for o in outs:
+            named = o == "AU01"
+            oic, _ = emp(o, "OPERATIONS", "OIC", am, "MANAGER", full_name="Ray" if named else None)
+            sup, _ = emp(o, "OPERATIONS", "SUPERVISOR", oic, "MANAGER" if named else "EMPLOYEE",
+                         full_name="Albus" if named else None)
+            if named:
+                # Albus: others see strong Ability but weaker Mindset; Albus sees the opposite
+                t = people[-1]["traits"]
+                t.update({"m": 3.4, "p": 3.8, "a": 4.5, "drift": 0.0,
+                          "self": {"M": 1.25, "P": 0.75, "A": -0.85, "L": 0.2, "AM": 0},
+                          "sub": -0.1, "items": {("DIRECT_REPORT", "M4"): -0.6, ("DIRECT_REPORT", "M5"): -0.7}})
+            emp(o, "OPERATIONS", "MOD", oic, "EMPLOYEE")
+            for i in range(4):
+                emp(o, "SERVICE", "FOH", sup if named else oic, "EMPLOYEE",
+                    rng.choice(["core", "risk", "seed", "weak", None, None, None, None, None]))
+            for i in range(3):
+                emp(o, "KITCHEN", "BOH", oic, "EMPLOYEE",
+                    rng.choice(["core", "risk", "seed", None, None, None, None]))
+
+    # ---- assessments
+    pos_rows = {p["code"]: p for p in rows(con, "SELECT * FROM positions")}
+    emp_rows = {e["id"]: e for e in rows(con, "SELECT * FROM employees")}
+
+    def rating(mu):
+        if rng.random() < 0.03:
+            return "NO"
+        return str(max(1, min(5, int(round(mu + rng.gauss(0, 0.55))))))
+
+    def answers(p, step, kind="MANAGER"):
+        """Ratings as seen by one rater group: true level + that group's lens + noise."""
+        t = p["traits"]
+        shift = t["drift"] * step
+        mu = {"M": t["m"] + shift, "P": t["p"] + shift, "A": t["a"] + shift, "L": t["a"] + shift - 0.2,
+              "AM": t["a"] + shift - 0.1}
+        rater = rng.gauss(0, 0.2) if kind == "PEER" else 0
+        codes = qn.questions_for_position(pos_rows[emp_rows[p["id"]]["position_code"]])
+        out = {}
+        for q in codes:
+            sec = "AM" if q.startswith("AM") else q[0]
+            lens = t["self"][sec] if kind == "SELF" else t["sub"] if kind == "DIRECT_REPORT" else rater
+            out[q] = rating(mu[sec] + lens + t["items"].get((kind, q), 0))
+        return out
+
+    # ---- Section 3.0 personal growth (self only): each person has stable wealth levels that drift
+    POPULAR = ["LEADERSHIP", "AI", "COMMUNICATION", "TIME_MANAGEMENT", "PUBLIC_SPEAKING", "DATA_ANALYSIS",
+               "EMOTIONAL_REGULATION", "FINANCE"]
+    CORE_BY_POS = {"FOH": ["CUSTOMER_EXPERIENCE", "OPERATIONS", "SALES"], "BOH": ["OPERATIONS", "PRODUCT_DEVELOPMENT"],
+                   "MOD": ["OPERATIONS", "LEADERSHIP"], "SUPERVISOR": ["LEADERSHIP", "OPERATIONS", "TRAINING"],
+                   "OIC": ["LEADERSHIP", "OPERATIONS"], "AREA_MANAGER": ["LEADERSHIP", "DATA_ANALYSIS"],
+                   "HQ_STAFF": ["FINANCE", "MARKETING", "TECHNOLOGY", "PROCUREMENT", "TRAINING", "AI"],
+                   "HQ_MANAGER": ["PROJECT_MANAGEMENT", "LEADERSHIP", "FINANCE"], "DIC": ["LEADERSHIP"],
+                   "EXECUTIVE": ["LEADERSHIP"]}
+    for p in people:
+        pos = emp_rows[p["id"]]["position_code"]
+        lvl = min(3, max(0, int(round(p["traits"]["a"] - 2.6 + rng.uniform(-0.6, 0.6)))))
+        p["growth"] = {"wealth": {w: rng.uniform(2.3, 4.6) for w in growth.WEALTH},
+                       "trend": {w: rng.uniform(-0.12, 0.15) for w in growth.WEALTH},
+                       "core": rng.choice(CORE_BY_POS.get(pos, growth.CORE_SKILLS)), "level": lvl,
+                       "skills": rng.sample(POPULAR[:5], 2) + rng.sample(growth.DEV_SKILLS, rng.randint(0, 3)),
+                       "prev": {}}
+    # Albus: money and time are squeezed, mental wealth improving
+    albus = next((p for p in people if p["named"] and emp_rows[p["id"]]["full_name"] == "Albus"), None)
+    if albus:
+        albus["growth"].update({"wealth": {"TIME": 2.4, "RELATIONSHIP": 3.9, "PHYSICAL": 3.2, "MENTAL": 3.1, "MONEY": 2.7},
+                                "trend": {"TIME": -0.05, "RELATIONSHIP": 0.05, "PHYSICAL": 0.0, "MENTAL": 0.15, "MONEY": 0.03},
+                                "core": "LEADERSHIP", "level": 1,
+                                "skills": ["EMOTIONAL_REGULATION", "CONFLICT_RESOLUTION", "TIME_MANAGEMENT", "PUBLIC_SPEAKING"]})
+
+    def growth_payload(p, step):
+        G = p["growth"]
+        sat = {}
+        for w in growth.WEALTH:
+            v = G["wealth"][w] + G["trend"][w] * step + rng.gauss(0, 0.35)
+            sat[w] = max(1, min(5, int(round(v))))
+        wealth = {}
+        for w in growth.WEALTH:
+            before = G["prev"].get(w, sat[w])
+            d = sat[w] - before + rng.choice([0, 0, 0, 1, -1]) * 0.6
+            prog = "SIG_IMPROVED" if d >= 1.5 else "IMPROVED" if d >= 0.5 else "NO_CHANGE" if d > -0.5 else \
+                "SLIGHT_WORSE" if d > -1.5 else "SIG_WORSE"
+            pri = "HIGH" if sat[w] <= 2 else "MEDIUM" if sat[w] == 3 else rng.choice(["LOW", "MEDIUM"])
+            wealth[w] = {"satisfaction": str(sat[w]), "progress": prog, "priority": pri}
+        if step % 4 == 3:
+            G["prev"] = dict(sat)          # "compared with 12 months ago"
+        elif not G["prev"]:
+            G["prev"] = dict(sat)
+        lvl = min(3, G["level"] + (1 if step >= 6 and rng.random() < 0.15 else 0))
+        lowest = min(growth.WEALTH, key=lambda w: sat[w] + rng.random() * 0.5)
+        skills = list(dict.fromkeys(G["skills"]))[:5]
+        ps = rng.choice([s for s in skills if s in growth.PRIORITY_SKILLS] or ["LEADERSHIP"])
+        return {"wealth": wealth, "core_skill": G["core"], "current_level": growth.LEVELS[lvl],
+                "target_level": growth.LEVELS[min(3, lvl + rng.choice([0, 1, 1]))], "skills": skills,
+                "priority_wealth": lowest, "priority_skill": ps}
+
+    by_id = {p["id"]: p for p in people}
+    reports_of = {}
+    for p in people:
+        reports_of.setdefault(p["manager"], []).append(p)
+
+    cycle_ids = []
+    for step, (year, period) in enumerate(CYCLES):
+        cycle_id = assessments.get_or_create_cycle(con, year, period)
+        cycle_ids.append(cycle_id)
+        end = rows(con, "SELECT end_date FROM review_cycles WHERE id = ?", (cycle_id,))[0]["end_date"]
+        last = step == len(CYCLES) - 1
+        for p in people:
+            if p["manager"] is None:
+                continue
+            if last and not p["named"] and rng.random() < 0.12:
+                continue   # still pending in the current cycle
+            e = emp_rows[p["id"]]
+            base = {"employee_id": p["id"], "outlet_id": e["outlet_id"], "department_id": e["department_id"],
+                    "position_code": e["position_code"], "year": year, "period": period}
+            mgr_uid = next(x["uid"] for x in people if x["id"] == p["manager"])
+            def payload(kind):
+                extra = {"growth": growth_payload(p, step)} if kind == "SELF" else {}
+                return dict(base, reviewer_type=kind, answers=answers(p, step, kind), **extra,
+                            biggest_strength=rng.choice(qn.STRENGTH_OPTIONS),
+                            biggest_development=rng.choice(qn.STRENGTH_OPTIONS),
+                            outstanding_example=rng.choice(EXAMPLES) if rng.random() < 0.4 else "",
+                            development_example=rng.choice(DEV_EXAMPLES) if rng.random() < 0.3 else "")
+            assessments.save(con, payload("MANAGER"), p["manager"], mgr_uid, end + "T09:00:00Z", refresh=False)
+            # every cycle: self assessment (includes Section 3.0 Personal Happiness & Growth)
+            if p["named"] or rng.random() < 0.85:
+                assessments.save(con, payload("SELF"), p["id"], p["uid"], end + "T08:00:00Z", refresh=False)
+            if step >= len(CYCLES) - 2:
+                # full 360 in the last two cycles: self (above), up to 3 peers, up to 4 subordinates
+                peers = [x for x in reports_of.get(p["manager"], []) if x["id"] != p["id"]]
+                for x in rng.sample(peers, min(3, len(peers))):
+                    assessments.save(con, payload("PEER"), x["id"], x["uid"], end + "T10:00:00Z", refresh=False)
+                subs = reports_of.get(p["id"], [])
+                for x in rng.sample(subs, min(4, len(subs))):
+                    assessments.save(con, payload("DIRECT_REPORT"), x["id"], x["uid"], end + "T11:00:00Z", refresh=False)
+        analytics.refresh_aggregations(con, cycle_id)
+
+    # ---- pipeline + turnover risk for the last two cycles
+    nominate = {"FOH": "SUPERVISOR", "BOH": "SUPERVISOR", "MOD": "SUPERVISOR", "SUPERVISOR": "OIC",
+                "OIC": "AREA_MANAGER", "HQ_STAFF": "HQ_MANAGER", "AREA_MANAGER": "DIC"}
+    for cycle_id in cycle_ids[-2:]:
+        res = {r["employee_id"]: r for r in rows(con, "SELECT * FROM v_official_results WHERE cycle_id = ?", (cycle_id,))}
+        for p in people:
+            r = res.get(p["id"])
+            if not r:
+                continue
+            pos = emp_rows[p["id"]]["position_code"]
+            if pos in nominate and r["box_code"] in ("CORE_TALENT", "POTENTIAL_STOCK", "MAIN_FORCE"):
+                readiness = "6M" if r["box_code"] == "CORE_TALENT" else ("12M" if r["ability"] >= 4.0 else "24M")
+                con.execute("""INSERT INTO talent_pipeline(cycle_id, employee_id, target_role, readiness,
+                               nominated_by_user_id, updated_at) VALUES (?,?,?,?,?,datetime('now'))""",
+                            (cycle_id, p["id"], nominate[pos], readiness, coo_u))
+                if pos in ("AREA_MANAGER", "OIC") and r["box_code"] == "CORE_TALENT":
+                    con.execute("""INSERT INTO talent_pipeline(cycle_id, employee_id, target_role, readiness,
+                                   successor_for_id, nominated_by_user_id, updated_at)
+                                   VALUES (?,?,'SUCCESSOR','12M',?,?,datetime('now'))""",
+                                (cycle_id, p["id"], p["manager"], coo_u))
+            x = rng.random()
+            lvl = "HIGH" if x < 0.08 else "MEDIUM" if x < 0.25 else "LOW"
+            con.execute("""INSERT INTO turnover_risk(cycle_id, employee_id, level, updated_by_user_id, updated_at)
+                           VALUES (?,?,?,?,datetime('now'))""", (cycle_id, p["id"], lvl, coo_u))
+    con.commit()
