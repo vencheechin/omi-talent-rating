@@ -38,6 +38,10 @@ class OrgChart(unittest.TestCase):
             for f_ in data["functions"]:
                 self.assertIn("orgfn." + f_["code"], d)
 
+    def test_titles(self):
+        t = {r["full_name"]: r["job_title"] for r in db.rows(self.con, "SELECT full_name, job_title FROM employees WHERE job_title IS NOT NULL")}
+        self.assertEqual(t, {"Ven Chin": "CEO", "Ray": "COO", "Aggie Ye": "CMO"})
+
     def test_chain_and_heads(self):
         chain = [c["full_name"] for c in orgchart.chain(self.con, self.ids["Kenny"])]
         self.assertEqual(chain, ["Ivy", "Aggie Ye", "Ven Chin"])

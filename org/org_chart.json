@@ -3,9 +3,9 @@
   "as_of": "2025-10-15",
   "source": "OMI Group Org Chart 020226.pdf",
   "people": [
-    {"key": "VEN",      "no": "OMI001", "name": "Ven Chin",    "position": "EXECUTIVE",  "role": "CEO",          "unit": "STRATEGY",            "reports_to": null},
-    {"key": "RAY",      "no": "OMI002", "name": "Ray",         "position": "EXECUTIVE",  "role": "COO",          "unit": "COO",                 "reports_to": "VEN"},
-    {"key": "AGGIE",    "no": "OMI003", "name": "Aggie Ye",    "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "BRANDING_MARKETING",  "reports_to": "VEN"},
+    {"key": "VEN",      "no": "OMI001", "name": "Ven Chin",    "title": "CEO", "position": "EXECUTIVE",  "role": "CEO",          "unit": "STRATEGY",            "reports_to": null},
+    {"key": "RAY",      "no": "OMI002", "name": "Ray",         "title": "COO", "position": "EXECUTIVE",  "role": "COO",          "unit": "COO",                 "reports_to": "VEN"},
+    {"key": "AGGIE",    "no": "OMI003", "name": "Aggie Ye",    "title": "CMO", "position": "EXECUTIVE",  "role": "DEPT_MANAGER", "unit": "BRANDING_MARKETING",  "reports_to": "VEN"},
     {"key": "BILLY",    "no": "OMI004", "name": "Billy Thong", "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "PRODUCT_DEVELOPMENT", "reports_to": "VEN"},
     {"key": "COLIN",    "no": "OMI005", "name": "Colin Lau",   "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "MANUFACTURING",       "reports_to": "VEN"},
     {"key": "LOUISE",   "no": "OMI006", "name": "Louise Tan",  "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "LEGAL_COMPLIANCE",    "reports_to": "VEN"},
@@ -46,7 +46,7 @@
     {"code": "PAYROLL_ADMIN",       "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "DEMI",   "tone": "ochre"},
     {"code": "IT",                  "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "TEO",    "tone": "steel"}
   ],
-  "_slots": "in_charge / second / successor: person keys, or {\"position\": \"MOD\"} where the chart names a role (Mod = Manager on Duty, to be confirmed) instead of a person.",
+  "_slots": "in_charge / second / successor: person keys, or {\"position\": \"MOD\"} where the chart names a role (Mod = Manager on Duty, confirmed by HQ) instead of a person.",
   "functions": [
     {"unit": "STRATEGY", "code": "S_TEAM_PLAN"},
     {"unit": "STRATEGY", "code": "ORGANISATION_STRUCTURE"},

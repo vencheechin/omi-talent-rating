@@ -1,7 +1,7 @@
 // DEMO sign-in: pick a seeded account. Production replaces this with company SSO.
 import { t } from "../i18n.js";
 import { get, post } from "../api.js";
-import { esc, errMsg } from "../ui.js";
+import { esc, errMsg, posLabel } from "../ui.js";
 
 let users = null;
 let query = "";
@@ -16,12 +16,12 @@ export async function renderLogin(main, _params, ctx) {
   const list = main.querySelector("#list");
   const draw = () => {
     const q = query.trim().toLowerCase();
-    const shown = users.filter((u) => !q || [u.full_name, t("role." + u.role), u.role, u.outlet_name, t("position." + u.position_code)]
+    const shown = users.filter((u) => !q || [u.full_name, t("role." + u.role), u.role, u.outlet_name, t("position." + u.position_code), u.job_title ? t("title." + u.job_title) : ""]
       .join(" ").toLowerCase().includes(q)).slice(0, 60);
     list.innerHTML = shown.map((u) => `<li><button type="button" data-id="${u.id}">
       <span class="u-name">${esc(u.full_name)}</span>
       <span class="u-meta"><span class="role role-${u.role.toLowerCase()}">${esc(t("role." + u.role))}</span>
-      ${esc(t("position." + u.position_code))} · ${esc(u.outlet_name)}</span></button></li>`).join("");
+      ${esc(posLabel(u))} · ${esc(u.outlet_name)}</span></button></li>`).join("");
   };
   draw();
   main.querySelector("#q").addEventListener("input", (e) => { query = e.target.value; draw(); });

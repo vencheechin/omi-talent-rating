@@ -91,10 +91,10 @@ For a shared database, run `server/app.py` on a cloud host instead (see "Cloud /
 ### Org chart items for HQ to confirm
 1. **Reporting lines** marked `"derived": true` were not drawn on the chart and were worked out from who is in charge
    of what (e.g. Kun and Ivy → Aggie Ye; Kenny and Vannie → Ivy; Hee → Billy). They are flagged in the app.
-2. **"Mod"** in the chart is treated as the *Manager on Duty* role, not a person.
+2. ~~"Mod"~~ **Confirmed:** Mod = *Manager on Duty* (a role, not a person).
 3. "Billy", "Colin", "Aggie" and "Teo" in function boxes are assumed to be Billy Thong, Colin Lau, Aggie Ye and the IT head Teo.
 4. Matcha Bar has no one named. Strategy and Retail Ops functions have no one named, so they fall to the department head.
-5. System roles: Ven Chin = CEO, Ray = COO, department heads = Department Manager, people with reports = Manager.
+5. System roles: Ven Chin = CEO, Ray = COO, Aggie Ye = CMO (Chief Marketing Officer; system role Department Manager for Branding & Marketing), other department heads = Department Manager, people with reports = Manager.
    No one is assigned the DIC role yet.
 
 ## Admin settings: reviewer names

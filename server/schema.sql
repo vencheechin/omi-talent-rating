@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS employees (
     outlet_id       INTEGER NOT NULL REFERENCES outlets(id),
     department_id   INTEGER NOT NULL REFERENCES departments(id),
     position_code   TEXT NOT NULL REFERENCES positions(code),
+    job_title       TEXT,                       -- C-suite title from the org chart (CEO, COO, CMO); label = 'title.<code>'
     manager_id      INTEGER REFERENCES employees(id),
     hire_date       TEXT,
     status          TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','INACTIVE'))

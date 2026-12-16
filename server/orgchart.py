@@ -51,14 +51,14 @@ def import_chart(con, data, home_outlet_id):
     emp = {}
     for p in data["people"]:
         r = one(con, "SELECT id FROM employees WHERE employee_no = ?", (p["no"],))
-        vals = (p["name"], home_outlet_id, unit_id[p["unit"]], p["position"])
+        vals = (p["name"], home_outlet_id, unit_id[p["unit"]], p["position"], p.get("title"))
         if r:
             con.execute("""UPDATE employees SET full_name = ?, outlet_id = ?, department_id = ?, position_code = ?,
-                           status = 'ACTIVE' WHERE id = ?""", vals + (r["id"],))
+                           job_title = ?, status = 'ACTIVE' WHERE id = ?""", vals + (r["id"],))
             emp[p["key"]] = r["id"]
         else:
             emp[p["key"]] = con.execute("""INSERT INTO employees(full_name, outlet_id, department_id, position_code,
-                                           employee_no) VALUES (?,?,?,?,?)""", vals + (p["no"],)).lastrowid
+                                           job_title, employee_no) VALUES (?,?,?,?,?,?)""", vals + (p["no"],)).lastrowid
         u = one(con, "SELECT id FROM users WHERE employee_id = ?", (emp[p["key"]],))
         if u:
             con.execute("UPDATE users SET role = ? WHERE id = ?", (p["role"], u["id"]))
@@ -155,7 +155,8 @@ def meta(con):
 
 # ---------------------------------------------------------------- read models for the UI / API
 def chart(con):
-    units = rows(con, """SELECT d.id, d.code, d.kind, d.parent_id, d.tone, d.head_employee_id, e.full_name AS head_name
+    units = rows(con, """SELECT d.id, d.code, d.kind, d.parent_id, d.tone, d.head_employee_id, e.full_name AS head_name,
+                                e.job_title AS head_title
                          FROM departments d LEFT JOIN employees e ON e.id = d.head_employee_id
                          WHERE d.active = 1 ORDER BY d.seq, d.code""")
     counts = {r["department_id"]: r["n"] for r in rows(
@@ -176,7 +177,7 @@ def chart(con):
     for o in outlets:
         o["oic"] = one(con, """SELECT id, full_name FROM employees WHERE outlet_id = ? AND position_code = 'OIC'
                                AND status = 'ACTIVE' ORDER BY id LIMIT 1""", (o["id"],))
-    people = rows(con, """SELECT e.id, e.full_name, e.position_code, e.manager_id, e.department_id, d.code AS department_code,
+    people = rows(con, """SELECT e.id, e.full_name, e.position_code, e.job_title, e.manager_id, e.department_id, d.code AS department_code,
                           o.name AS outlet_name, m.full_name AS manager_name
                           FROM employees e JOIN departments d ON d.id = e.department_id JOIN outlets o ON o.id = e.outlet_id
                           LEFT JOIN employees m ON m.id = e.manager_id WHERE e.status = 'ACTIVE' ORDER BY e.full_name""")
@@ -195,7 +196,7 @@ def chart(con):
 
 
 def person(con, emp_id):
-    e = one(con, """SELECT e.id, e.full_name, e.position_code, e.department_id, d.code AS department_code,
+    e = one(con, """SELECT e.id, e.full_name, e.position_code, e.job_title, e.department_id, d.code AS department_code,
                     o.name AS outlet_name FROM employees e JOIN departments d ON d.id = e.department_id
                     JOIN outlets o ON o.id = e.outlet_id WHERE e.id = ?""", (emp_id,))
     if not e:

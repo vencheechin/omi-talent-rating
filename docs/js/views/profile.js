@@ -1,7 +1,7 @@
 // Employee profile: official score history, Nine Box movement and all visible assessments.
 import { t } from "../i18n.js";
 import { get } from "../api.js";
-import { esc, fmt, boxChip, cycleLabel, levelChip, levelOf } from "../ui.js";
+import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf } from "../ui.js";
 import { growthPanel } from "./happiness.js";
 import { orgPanel } from "./org.js";
 import { lineChart } from "../charts.js";
@@ -11,7 +11,7 @@ export async function renderProfile(main, [id]) {
   const x = e.trend.map((s) => s.bucket);
   const latest = e.trend[e.trend.length - 1];
   main.innerHTML = `<div class="page-head"><div><h1>${esc(e.full_name)}</h1>
-      <p class="meta-line">${esc(e.employee_no)} · ${esc(t("position." + e.position_code))} · ${esc(e.outlet_name)} · ${esc(t("department." + e.department_code))} · ${esc(t("country." + e.country_code))}</p>
+      <p class="meta-line">${esc(e.employee_no)} · ${esc(posLabel(e))} · ${esc(e.outlet_name)} · ${esc(t("department." + e.department_code))} · ${esc(t("country." + e.country_code))}</p>
       <p class="muted">${e.manager_name ? esc(t("common.manager")) + ": " + esc(e.manager_name) + " · " : ""}${e.hire_date ? esc(t("common.hire_date")) + ": " + esc(e.hire_date) : ""}</p></div>
       <div class="head-r">${latest ? boxChip(Object.keys(latest.boxes).find((b) => latest.boxes[b])) : ""}
       <a class="btn" href="#/360/${e.id}">${esc(t("ts.view"))}</a></div></div>

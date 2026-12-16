@@ -570,5 +570,8 @@
   "settings.read_only": "Only the CEO or COO can change this.",
   "settings.saved": "Setting saved",
   "form.anon_yes": "Your name will NOT be shown to the person you are reviewing.",
-  "form.anon_no": "Your name WILL be shown to the person you are reviewing."
+  "form.anon_no": "Your name WILL be shown to the person you are reviewing.",
+  "title.CEO": "Chief Executive Officer (CEO)",
+  "title.COO": "Chief Operating Officer (COO)",
+  "title.CMO": "Chief Marketing Officer (CMO)"
 }

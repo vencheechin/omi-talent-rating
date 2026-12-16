@@ -1,7 +1,7 @@
 // Org Chart module UI: structure, people and responsibility coverage. Visible to everyone signed in.
 import { t } from "../i18n.js";
 import { get } from "../api.js";
-import { esc } from "../ui.js";
+import { esc, posLabel } from "../ui.js";
 
 const TABS = ["structure", "people", "coverage"];
 const SLOTS = ["IN_CHARGE", "SECOND", "SUCCESSOR"];
@@ -44,7 +44,8 @@ function structure(el) {
     return `<section class="card ounit tone-b-${esc(u.tone || "navy")}" id="u-${u.code}">
       <header class="ounit-h"><div><small class="muted">${esc(t("org.kind." + u.kind))}</small>
         <h2>${esc(unitName(u.code))}</h2></div>
-        <div class="ounit-meta">${u.head_name ? `<span class="muted small">${esc(t("org.head"))}</span> ${who({ employee_id: u.head_employee_id, name: u.head_name })}` : ""}
+        <div class="ounit-meta">${u.head_name ? `<span class="muted small">${esc(t("org.head"))}</span> ${who({ employee_id: u.head_employee_id, name: u.head_name })}
+          ${u.head_title ? `<span class="chip tone-g3">${esc(u.head_title)}</span>` : ""}` : ""}
           <span class="muted small">${esc(t("org.members", { n: u.members }))}</span></div></header>
       ${fnTable(u, head)}
       ${u.code === "RETAIL_OPS" ? outlets() : ""}
@@ -55,7 +56,7 @@ function structure(el) {
     <div class="ceo-card"><small>${esc(unitName(root.code))}</small>
       <b>${who({ employee_id: root.head_employee_id, name: root.head_name })}</b><span>CEO</span></div>
     <nav class="unit-jump">${kids(root.id).map((u) => `<a href="#/org/structure" data-jump="u-${u.code}" class="tone-b-${esc(u.tone || "navy")}">
-      ${esc(unitName(u.code))}<small>${esc(u.head_name || "")}</small></a>`).join("")}</nav>
+      ${esc(unitName(u.code))}<small>${esc(u.head_name || "")}${u.head_title ? " · " + esc(u.head_title) : ""}</small></a>`).join("")}</nav>
     ${kids(root.id).map((u) => unitCard(u, root.head_name)).join("")}
     <p class="note">${esc(t("org.role_note"))}</p>`;
   el.querySelectorAll("[data-jump]").forEach((a) => a.onclick = (e) => {
@@ -82,7 +83,7 @@ async function people(el, id) {
   const list = el.querySelector("#plist");
   const draw = () => {
     list.innerHTML = cache.people.filter(match).map((p) => `<li class="${p.id === id ? "on" : ""}"><a href="#/org/people/${p.id}">
-      <b>${esc(p.full_name)}</b><span class="muted small">${esc(t("position." + p.position_code))} · ${esc(unitName(p.department_code))}${p.department_code === "RETAIL_OPS" ? " · " + esc(p.outlet_name) : ""}</span>
+      <b>${esc(p.full_name)}</b><span class="muted small">${esc(posLabel(p))} · ${esc(unitName(p.department_code))}${p.department_code === "RETAIL_OPS" ? " · " + esc(p.outlet_name) : ""}</span>
       ${p.responsibilities ? `<span class="count">${p.responsibilities}</span>` : ""}</a></li>`).join("") || `<li class="muted">${esc(t("org.none"))}</li>`;
   };
   draw();
@@ -93,7 +94,7 @@ async function people(el, id) {
   const slotName = (s) => t("org.slot." + s);
   el.querySelector("#pcard").innerHTML = `
     <h2>${esc(p.full_name)}</h2>
-    <p class="meta-line">${esc(t("position." + p.position_code))} · ${p.unit_path.filter((c) => c !== "OMI_GROUP").map(unitName).map(esc).join(" › ")} · ${esc(p.outlet_name)}</p>
+    <p class="meta-line">${esc(posLabel(p))} · ${p.unit_path.filter((c) => c !== "OMI_GROUP").map(unitName).map(esc).join(" › ")} · ${esc(p.outlet_name)}</p>
     ${p.can_open_profile ? `<a class="btn btn-sm" href="#/employee/${p.id}">${esc(t("org.open_profile"))}</a>` : ""}
     <dl class="dl">
       <dt>${esc(t("org.chain"))}</dt><dd>${p.chain.length ? p.chain.map((c) => who({ employee_id: c.id, name: c.full_name })).join(" › ") : "–"}

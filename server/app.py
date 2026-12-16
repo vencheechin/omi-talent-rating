@@ -86,7 +86,7 @@ def need_dash(user):
 @route("GET", "/api/demo-users", auth=False)
 def demo_users(con, user, q, body, args):
     """DEMO ONLY: list of seeded accounts for the role picker. Replace with SSO in production."""
-    return rows(con, """SELECT u.id, u.role, e.full_name, e.position_code, o.name AS outlet_name
+    return rows(con, """SELECT u.id, u.role, e.full_name, e.position_code, e.job_title, o.name AS outlet_name
                         FROM users u JOIN employees e ON e.id = u.employee_id JOIN outlets o ON o.id = e.outlet_id
                         ORDER BY CASE u.role WHEN 'CEO' THEN 1 WHEN 'COO' THEN 2 WHEN 'DIC' THEN 3
                         WHEN 'DEPT_MANAGER' THEN 4 WHEN 'MANAGER' THEN 5 ELSE 6 END, e.full_name""")

@@ -42,6 +42,9 @@ export function options(list, selected, labelFn, { placeholder = true } = {}) {
   }).join("");
 }
 
+/** Job title from the org chart (CEO, COO, CMO) when there is one, otherwise the position. */
+export const posLabel = (e) => (e.job_title ? t("title." + e.job_title) : t("position." + e.position_code));
+
 export const cycleLabel = (c) => `${c.year} ${t("period." + c.period)}`;
 
 export function nineBoxGrid(active, counts) {

@@ -570,5 +570,8 @@
   "settings.read_only": "只有首席执行官或首席运营官可以修改。",
   "settings.saved": "设置已保存",
   "form.anon_yes": "被评估人不会看到你的姓名。",
-  "form.anon_no": "被评估人会看到你的姓名。"
+  "form.anon_no": "被评估人会看到你的姓名。",
+  "title.CEO": "首席执行官（CEO）",
+  "title.COO": "首席运营官（COO）",
+  "title.CMO": "首席营销官（CMO）"
 }
