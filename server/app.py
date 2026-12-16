@@ -74,6 +74,8 @@ def int_arg(q, name, default=None):
 def latest_cycle_id(con):
     r = one(con, """SELECT c.id FROM review_cycles c WHERE EXISTS
                     (SELECT 1 FROM assessments a WHERE a.cycle_id = c.id) ORDER BY c.start_date DESC, c.id DESC LIMIT 1""")
+    if not r:   # no ratings yet: the current (latest) cycle, so dashboards show empty instead of failing
+        r = one(con, "SELECT id FROM review_cycles ORDER BY start_date DESC, id DESC LIMIT 1")
     return r["id"] if r else None
 
 

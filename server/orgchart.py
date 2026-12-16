@@ -31,7 +31,7 @@ def load_file(path=CHART_FILE):
 
 
 # ---------------------------------------------------------------- import (upsert by code / employee_no)
-def import_chart(con, data, home_outlet_id):
+def import_chart(con, data, home_outlet_id, outlets=None):
     """Create or update units, people, reporting lines and responsibilities. Returns {key: employee_id}.
     Employees not in the file (e.g. outlet teams) are left untouched."""
     unit_id = {}
@@ -51,7 +51,8 @@ def import_chart(con, data, home_outlet_id):
     emp = {}
     for p in data["people"]:
         r = one(con, "SELECT id FROM employees WHERE employee_no = ?", (p["no"],))
-        vals = (p["name"], home_outlet_id, unit_id[p["unit"]], p["position"], p.get("title"))
+        outlet_id = (outlets or {}).get(p.get("outlet"), home_outlet_id)   # optional per-person outlet code
+        vals = (p["name"], outlet_id, unit_id[p["unit"]], p["position"], p.get("title"))
         if r:
             con.execute("""UPDATE employees SET full_name = ?, outlet_id = ?, department_id = ?, position_code = ?,
                            job_title = ?, status = 'ACTIVE' WHERE id = ?""", vals + (r["id"],))
@@ -66,6 +67,10 @@ def import_chart(con, data, home_outlet_id):
             con.execute("INSERT INTO users(employee_id, role) VALUES (?,?)", (emp[p["key"]], p["role"]))
     for p in data["people"]:
         con.execute("UPDATE employees SET manager_id = ? WHERE id = ?", (emp.get(p["reports_to"]), emp[p["key"]]))
+    # people who came from the chart (employee no. OMI...) but are no longer in it become inactive
+    keep = [p["no"] for p in data["people"]]
+    con.execute("UPDATE employees SET status = 'INACTIVE' WHERE employee_no LIKE 'OMI%%' AND employee_no NOT IN (%s)"
+                % ",".join("?" * len(keep)), keep)
     for u in data["units"]:
         con.execute("UPDATE departments SET head_employee_id = ? WHERE id = ?", (emp.get(u["head"]), unit_id[u["code"]]))
 

@@ -92,7 +92,10 @@ For a shared database, run `server/app.py` on a cloud host instead (see "Cloud /
 
 ### Org chart items for HQ to confirm
 1. **Reporting lines** marked `"derived": true` were not drawn on the chart and were worked out from who is in charge
-   of what (e.g. Kun and Ivy → Aggie Ye; Kenny and Vannie → Ivy; Hee → Billy). They are flagged in the app.
+   of what (e.g. Kun, Kenny and Vannie → Aggie Ye; Hee → Billy). They are flagged in the app.
+   **17 Dec 2026 roster change:** Louise Tan, Luan and Ivy removed. Their reports moved up (Kenny, Vannie → Aggie Ye;
+   Yoshi, Ton → Billy Thong). Legal & Compliance has no head, and Social Media/PR (ZH), Graphic Design, QR Delivery and
+   OMI Sushi have no person in charge (shown as vacant). **Albus** added: Supervisor, OMI 380, Retail Ops, reports to Ray (confirm).
 2. ~~"Mod"~~ **Confirmed:** Mod = *Manager on Duty* (a role, not a person).
 3. "Billy", "Colin", "Aggie" and "Teo" in function boxes are assumed to be Billy Thong, Colin Lau, Aggie Ye and the IT head Teo.
 4. Matcha Bar has no one named. Strategy and Retail Ops functions have no one named, so they fall to the department head.

@@ -3,120 +3,713 @@
   "as_of": "2025-10-15",
   "source": "OMI Group Org Chart 020226.pdf",
   "people": [
-    {"key": "VEN",      "no": "OMI001", "name": "Ven Chin",    "title": "CEO", "position": "EXECUTIVE",  "role": "CEO",          "unit": "STRATEGY",            "reports_to": null},
-    {"key": "RAY",      "no": "OMI002", "name": "Ray",         "title": "COO", "position": "EXECUTIVE",  "role": "COO",          "unit": "COO",                 "reports_to": "VEN"},
-    {"key": "AGGIE",    "no": "OMI003", "name": "Aggie Ye",    "title": "CMO", "position": "EXECUTIVE",  "role": "DEPT_MANAGER", "unit": "BRANDING_MARKETING",  "reports_to": "VEN"},
-    {"key": "BILLY",    "no": "OMI004", "name": "Billy Thong", "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "PRODUCT_DEVELOPMENT", "reports_to": "VEN"},
-    {"key": "COLIN",    "no": "OMI005", "name": "Colin Lau",   "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "MANUFACTURING",       "reports_to": "VEN"},
-    {"key": "LOUISE",   "no": "OMI006", "name": "Louise Tan",  "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "LEGAL_COMPLIANCE",    "reports_to": "VEN"},
-    {"key": "JENNY",    "no": "OMI007", "name": "Jenny Tan",   "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "FINANCE_ACCOUNTS",    "reports_to": "VEN"},
-    {"key": "DEMI",     "no": "OMI008", "name": "Demi",        "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "PAYROLL_ADMIN",       "reports_to": "VEN"},
-    {"key": "TEO",      "no": "OMI009", "name": "Teo",         "position": "HQ_MANAGER", "role": "DEPT_MANAGER", "unit": "IT",                  "reports_to": "VEN"},
-    {"key": "KUN",      "no": "OMI010", "name": "Kun",         "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "BRANDING_MARKETING",  "reports_to": "AGGIE",  "derived": true},
-    {"key": "IVY",      "no": "OMI011", "name": "Ivy",         "position": "HQ_STAFF",   "role": "MANAGER",      "unit": "BRANDING_MARKETING",  "reports_to": "AGGIE",  "derived": true},
-    {"key": "KENNY",    "no": "OMI012", "name": "Kenny",       "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "BRANDING_MARKETING",  "reports_to": "IVY",    "derived": true},
-    {"key": "VANNIE",   "no": "OMI013", "name": "Vannie",      "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "BRANDING_MARKETING",  "reports_to": "IVY",    "derived": true},
-    {"key": "JASMINE",  "no": "OMI014", "name": "Jasmine",     "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "COO",                 "reports_to": "RAY",    "derived": true},
-    {"key": "PRINCESS", "no": "OMI015", "name": "Princess",    "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "COO",                 "reports_to": "RAY",    "derived": true},
-    {"key": "LUAN",     "no": "OMI016", "name": "Luan",        "position": "HQ_STAFF",   "role": "MANAGER",      "unit": "PRODUCT_DEVELOPMENT", "reports_to": "BILLY",  "derived": true},
-    {"key": "YOSHI",    "no": "OMI017", "name": "Yoshi",       "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "PRODUCT_DEVELOPMENT", "reports_to": "LUAN",   "derived": true},
-    {"key": "TON",      "no": "OMI018", "name": "Ton",         "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "PRODUCT_DEVELOPMENT", "reports_to": "LUAN",   "derived": true},
-    {"key": "NADA",     "no": "OMI019", "name": "Nada",        "position": "HQ_STAFF",   "role": "MANAGER",      "unit": "PRODUCT_DEVELOPMENT", "reports_to": "BILLY",  "derived": true},
-    {"key": "COCO",     "no": "OMI020", "name": "Coco",        "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "PRODUCT_DEVELOPMENT", "reports_to": "NADA",   "derived": true},
-    {"key": "HEE",      "no": "OMI021", "name": "Hee",         "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "MANUFACTURING",       "reports_to": "BILLY",  "derived": true},
-    {"key": "WEN_KANG", "no": "OMI022", "name": "Wen Kang",    "position": "HQ_STAFF",   "role": "EMPLOYEE",     "unit": "IT",                  "reports_to": "TEO",    "derived": true}
+    {
+      "key": "VEN",
+      "no": "OMI001",
+      "name": "Ven Chin",
+      "title": "CEO",
+      "position": "EXECUTIVE",
+      "role": "CEO",
+      "unit": "STRATEGY",
+      "reports_to": null
+    },
+    {
+      "key": "RAY",
+      "no": "OMI002",
+      "name": "Ray",
+      "title": "COO",
+      "position": "EXECUTIVE",
+      "role": "COO",
+      "unit": "COO",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "AGGIE",
+      "no": "OMI003",
+      "name": "Aggie Ye",
+      "title": "CMO",
+      "position": "EXECUTIVE",
+      "role": "DEPT_MANAGER",
+      "unit": "BRANDING_MARKETING",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "BILLY",
+      "no": "OMI004",
+      "name": "Billy Thong",
+      "position": "HQ_MANAGER",
+      "role": "DEPT_MANAGER",
+      "unit": "PRODUCT_DEVELOPMENT",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "COLIN",
+      "no": "OMI005",
+      "name": "Colin Lau",
+      "position": "HQ_MANAGER",
+      "role": "DEPT_MANAGER",
+      "unit": "MANUFACTURING",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "JENNY",
+      "no": "OMI007",
+      "name": "Jenny Tan",
+      "position": "HQ_MANAGER",
+      "role": "DEPT_MANAGER",
+      "unit": "FINANCE_ACCOUNTS",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "DEMI",
+      "no": "OMI008",
+      "name": "Demi",
+      "position": "HQ_MANAGER",
+      "role": "DEPT_MANAGER",
+      "unit": "PAYROLL_ADMIN",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "TEO",
+      "no": "OMI009",
+      "name": "Teo",
+      "position": "HQ_MANAGER",
+      "role": "DEPT_MANAGER",
+      "unit": "IT",
+      "reports_to": "VEN"
+    },
+    {
+      "key": "KUN",
+      "no": "OMI010",
+      "name": "Kun",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "BRANDING_MARKETING",
+      "reports_to": "AGGIE",
+      "derived": true
+    },
+    {
+      "key": "KENNY",
+      "no": "OMI012",
+      "name": "Kenny",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "BRANDING_MARKETING",
+      "reports_to": "AGGIE",
+      "derived": true
+    },
+    {
+      "key": "VANNIE",
+      "no": "OMI013",
+      "name": "Vannie",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "BRANDING_MARKETING",
+      "reports_to": "AGGIE",
+      "derived": true
+    },
+    {
+      "key": "JASMINE",
+      "no": "OMI014",
+      "name": "Jasmine",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "COO",
+      "reports_to": "RAY",
+      "derived": true
+    },
+    {
+      "key": "PRINCESS",
+      "no": "OMI015",
+      "name": "Princess",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "COO",
+      "reports_to": "RAY",
+      "derived": true
+    },
+    {
+      "key": "YOSHI",
+      "no": "OMI017",
+      "name": "Yoshi",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "PRODUCT_DEVELOPMENT",
+      "reports_to": "BILLY",
+      "derived": true
+    },
+    {
+      "key": "TON",
+      "no": "OMI018",
+      "name": "Ton",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "PRODUCT_DEVELOPMENT",
+      "reports_to": "BILLY",
+      "derived": true
+    },
+    {
+      "key": "NADA",
+      "no": "OMI019",
+      "name": "Nada",
+      "position": "HQ_STAFF",
+      "role": "MANAGER",
+      "unit": "PRODUCT_DEVELOPMENT",
+      "reports_to": "BILLY",
+      "derived": true
+    },
+    {
+      "key": "COCO",
+      "no": "OMI020",
+      "name": "Coco",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "PRODUCT_DEVELOPMENT",
+      "reports_to": "NADA",
+      "derived": true
+    },
+    {
+      "key": "HEE",
+      "no": "OMI021",
+      "name": "Hee",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "MANUFACTURING",
+      "reports_to": "BILLY",
+      "derived": true
+    },
+    {
+      "key": "WEN_KANG",
+      "no": "OMI022",
+      "name": "Wen Kang",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "IT",
+      "reports_to": "TEO",
+      "derived": true
+    },
+    {
+      "key": "ALBUS",
+      "no": "OMI023",
+      "name": "Albus",
+      "position": "SUPERVISOR",
+      "role": "EMPLOYEE",
+      "unit": "RETAIL_OPS",
+      "outlet": "AU01",
+      "reports_to": "RAY",
+      "derived": true
+    }
   ],
   "units": [
-    {"code": "OMI_GROUP",           "kind": "COMPANY",        "parent": null,               "head": "VEN"},
-    {"code": "STRATEGY",            "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "VEN",    "tone": "ochre"},
-    {"code": "BRANDING_MARKETING",  "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "AGGIE",  "tone": "terracotta"},
-    {"code": "COO",                 "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "RAY",    "tone": "navy"},
-    {"code": "RETAIL_OPS",          "kind": "SUB_DEPARTMENT", "parent": "COO",              "head": "RAY",    "tone": "steel"},
-    {"code": "PRODUCT_DEVELOPMENT", "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "BILLY",  "tone": "olive"},
-    {"code": "MANUFACTURING",       "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "COLIN",  "tone": "charcoal"},
-    {"code": "LEGAL_COMPLIANCE",    "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "LOUISE", "tone": "slate"},
-    {"code": "COMPLIANCE",          "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null,     "tone": "slate"},
-    {"code": "INTERNAL_AUDIT",      "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null,     "tone": "slate"},
-    {"code": "LEGAL",               "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null,     "tone": "slate"},
-    {"code": "CORPORATE_COMMUNICATION", "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null, "tone": "slate"},
-    {"code": "VISA_MIGRATION",      "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null,     "tone": "slate"},
-    {"code": "GRANTS_SUBSIDIES",    "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null,     "tone": "slate"},
-    {"code": "AWARDS",              "kind": "SUB_DEPARTMENT", "parent": "LEGAL_COMPLIANCE", "head": null,     "tone": "slate"},
-    {"code": "FINANCE_ACCOUNTS",    "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "JENNY",  "tone": "light-olive"},
-    {"code": "PAYROLL_ADMIN",       "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "DEMI",   "tone": "ochre"},
-    {"code": "IT",                  "kind": "DEPARTMENT",     "parent": "OMI_GROUP",        "head": "TEO",    "tone": "steel"}
+    {
+      "code": "OMI_GROUP",
+      "kind": "COMPANY",
+      "parent": null,
+      "head": "VEN"
+    },
+    {
+      "code": "STRATEGY",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "VEN",
+      "tone": "ochre"
+    },
+    {
+      "code": "BRANDING_MARKETING",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "AGGIE",
+      "tone": "terracotta"
+    },
+    {
+      "code": "COO",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "RAY",
+      "tone": "navy"
+    },
+    {
+      "code": "RETAIL_OPS",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "COO",
+      "head": "RAY",
+      "tone": "steel"
+    },
+    {
+      "code": "PRODUCT_DEVELOPMENT",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "BILLY",
+      "tone": "olive"
+    },
+    {
+      "code": "MANUFACTURING",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "COLIN",
+      "tone": "charcoal"
+    },
+    {
+      "code": "LEGAL_COMPLIANCE",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "COMPLIANCE",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "INTERNAL_AUDIT",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "LEGAL",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "CORPORATE_COMMUNICATION",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "VISA_MIGRATION",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "GRANTS_SUBSIDIES",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "AWARDS",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "LEGAL_COMPLIANCE",
+      "head": null,
+      "tone": "slate"
+    },
+    {
+      "code": "FINANCE_ACCOUNTS",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "JENNY",
+      "tone": "light-olive"
+    },
+    {
+      "code": "PAYROLL_ADMIN",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "DEMI",
+      "tone": "ochre"
+    },
+    {
+      "code": "IT",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "TEO",
+      "tone": "steel"
+    }
   ],
   "_slots": "in_charge / second / successor: person keys, or {\"position\": \"MOD\"} where the chart names a role (Mod = Manager on Duty, confirmed by HQ) instead of a person.",
   "functions": [
-    {"unit": "STRATEGY", "code": "S_TEAM_PLAN"},
-    {"unit": "STRATEGY", "code": "ORGANISATION_STRUCTURE"},
-    {"unit": "STRATEGY", "code": "CORPORATE_CULTURE_SETTING"},
-    {"unit": "STRATEGY", "code": "LEASING"},
-    {"unit": "STRATEGY", "code": "DATA"},
-
-    {"unit": "BRANDING_MARKETING", "code": "BRANDING", "in_charge": ["AGGIE"]},
-    {"unit": "BRANDING_MARKETING", "code": "MARKETING_STRATEGY", "in_charge": ["KUN"]},
-    {"unit": "BRANDING_MARKETING", "code": "SOCIAL_MEDIA_PR_EN", "in_charge": ["KUN"]},
-    {"unit": "BRANDING_MARKETING", "code": "SOCIAL_MEDIA_PR_ZH", "in_charge": ["IVY"], "second": ["KUN"]},
-    {"unit": "BRANDING_MARKETING", "code": "GRAPHIC_DESIGN", "in_charge": ["IVY"], "second": ["KENNY"], "successor": ["VANNIE"]},
-    {"unit": "BRANDING_MARKETING", "code": "RETAIL_OUTLET_DESIGN", "in_charge": ["AGGIE"]},
-    {"unit": "BRANDING_MARKETING", "code": "QR_DELIVERY_ORDERING", "in_charge": ["IVY"]},
-    {"unit": "BRANDING_MARKETING", "code": "OUTLET_VISUAL_MERCHANDISE", "in_charge": ["KUN"]},
-
-    {"unit": "RETAIL_OPS", "code": "CORPORATE_CULTURE_IMPLEMENTATION"},
-    {"unit": "RETAIL_OPS", "code": "CUSTOMER_EXPERIENCE"},
-    {"unit": "RETAIL_OPS", "code": "PROCESSES_SYSTEMS"},
-    {"unit": "RETAIL_OPS", "code": "PIC_MANAGEMENT"},
-    {"unit": "RETAIL_OPS", "code": "KPI_TRACKING"},
-    {"unit": "RETAIL_OPS", "code": "OUTLET_CONSTRUCTION_SUPPLY_CHAIN"},
-    {"unit": "RETAIL_OPS", "code": "EQUIPMENT_KITCHEN_SUPPLIES"},
-    {"unit": "RETAIL_OPS", "code": "RECRUITMENT_TRAINING"},
-    {"unit": "COO", "code": "PIC_MANAGEMENT"},
-    {"unit": "COO", "code": "PROCUREMENT", "in_charge": ["JASMINE"]},
-    {"unit": "COO", "code": "CUSTOMER_SERVICE", "in_charge": ["PRINCESS"]},
-
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "XENZE_FOOD_SUPPLIES", "in_charge": ["COLIN"], "second": [{"position": "MOD"}]},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "MATCHA_BAR"},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "OMI_SUSHI", "in_charge": ["LUAN"], "second": ["YOSHI", "TON"]},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "OMI_WAGYU", "in_charge": ["COLIN"], "second": [{"position": "MOD"}]},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "OMI_BEKARI", "in_charge": ["NADA"], "second": ["COCO"]},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "OMI_GELATO", "in_charge": ["BILLY"]},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "LOCAL_HERO", "in_charge": ["COLIN"], "second": [{"position": "MOD"}]},
-    {"unit": "PRODUCT_DEVELOPMENT", "code": "NEW_RAMEN", "in_charge": ["COLIN"], "second": [{"position": "MOD"}]},
-
-    {"unit": "MANUFACTURING", "code": "MANUFACTURING_PL", "in_charge": ["COLIN"], "second": ["BILLY"]},
-    {"unit": "MANUFACTURING", "code": "PRODUCTION", "in_charge": ["BILLY"], "second": ["HEE"]},
-    {"unit": "MANUFACTURING", "code": "OMI_BEKARI", "in_charge": ["NADA"], "second": ["COCO"]},
-    {"unit": "MANUFACTURING", "code": "OMI_GELATO", "in_charge": ["BILLY"], "second": ["NADA"]},
-    {"unit": "MANUFACTURING", "code": "PURCHASING_DAILY", "in_charge": ["COLIN"], "second": ["BILLY"]},
-    {"unit": "MANUFACTURING", "code": "MAINTENANCE", "in_charge": ["COLIN"], "second": ["BILLY"]},
-    {"unit": "MANUFACTURING", "code": "CK_SUPPLY_CHAIN", "in_charge": ["COLIN"], "second": ["BILLY"]},
-
-    {"unit": "COMPLIANCE", "code": "POLICIES_SOP"},
-    {"unit": "COMPLIANCE", "code": "GUIDELINES"},
-    {"unit": "COMPLIANCE", "code": "CONTROL_SYSTEMS"},
-    {"unit": "INTERNAL_AUDIT", "code": "OUTLET_OPERATION_AUDIT"},
-    {"unit": "INTERNAL_AUDIT", "code": "OUTLET_QUALITY_AUDIT", "in_charge": ["COLIN", {"position": "MOD"}]},
-    {"unit": "INTERNAL_AUDIT", "code": "MYSTERY_SHOPPER_AUDIT"},
-    {"unit": "INTERNAL_AUDIT", "code": "CUSTOMER_FEEDBACK_AUDIT"},
-    {"unit": "INTERNAL_AUDIT", "code": "CK_AUDIT", "in_charge": ["COLIN", "BILLY"]},
-    {"unit": "INTERNAL_AUDIT", "code": "INTERNAL_DEPARTMENT_AUDIT"},
-    {"unit": "LEGAL", "code": "AGREEMENTS"},
-    {"unit": "LEGAL", "code": "FRANCHISE_LEGAL"},
-    {"unit": "LEGAL", "code": "IP_TRADEMARKS"},
-    {"unit": "CORPORATE_COMMUNICATION", "code": "CORPORATE_COMMUNICATION"},
-    {"unit": "VISA_MIGRATION", "code": "PLANNING_APPLICATION"},
-    {"unit": "GRANTS_SUBSIDIES", "code": "SOURCING_APPLICATION"},
-    {"unit": "AWARDS", "code": "SOURCING_APPLICATION"},
-
-    {"unit": "FINANCE_ACCOUNTS", "code": "FINANCE_ACCOUNTS"},
-
-    {"unit": "PAYROLL_ADMIN", "code": "RECRUITMENT"},
-    {"unit": "PAYROLL_ADMIN", "code": "PAYROLL_LEAVE"},
-    {"unit": "PAYROLL_ADMIN", "code": "ADMIN_DOCUMENTATION"},
-
-    {"unit": "IT", "code": "OMI_RETAIL_SYSTEM", "in_charge": ["TEO"], "second": ["WEN_KANG"]},
-    {"unit": "IT", "code": "IT_INFRASTRUCTURE"},
-    {"unit": "IT", "code": "WEBSITE"}
-  ]
+    {
+      "unit": "STRATEGY",
+      "code": "S_TEAM_PLAN"
+    },
+    {
+      "unit": "STRATEGY",
+      "code": "ORGANISATION_STRUCTURE"
+    },
+    {
+      "unit": "STRATEGY",
+      "code": "CORPORATE_CULTURE_SETTING"
+    },
+    {
+      "unit": "STRATEGY",
+      "code": "LEASING"
+    },
+    {
+      "unit": "STRATEGY",
+      "code": "DATA"
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "BRANDING",
+      "in_charge": [
+        "AGGIE"
+      ]
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "MARKETING_STRATEGY",
+      "in_charge": [
+        "KUN"
+      ]
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "SOCIAL_MEDIA_PR_EN",
+      "in_charge": [
+        "KUN"
+      ]
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "SOCIAL_MEDIA_PR_ZH",
+      "second": [
+        "KUN"
+      ]
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "GRAPHIC_DESIGN",
+      "second": [
+        "KENNY"
+      ],
+      "successor": [
+        "VANNIE"
+      ]
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "RETAIL_OUTLET_DESIGN",
+      "in_charge": [
+        "AGGIE"
+      ]
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "QR_DELIVERY_ORDERING"
+    },
+    {
+      "unit": "BRANDING_MARKETING",
+      "code": "OUTLET_VISUAL_MERCHANDISE",
+      "in_charge": [
+        "KUN"
+      ]
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "CORPORATE_CULTURE_IMPLEMENTATION"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "CUSTOMER_EXPERIENCE"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "PROCESSES_SYSTEMS"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "PIC_MANAGEMENT"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "KPI_TRACKING"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "OUTLET_CONSTRUCTION_SUPPLY_CHAIN"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "EQUIPMENT_KITCHEN_SUPPLIES"
+    },
+    {
+      "unit": "RETAIL_OPS",
+      "code": "RECRUITMENT_TRAINING"
+    },
+    {
+      "unit": "COO",
+      "code": "PIC_MANAGEMENT"
+    },
+    {
+      "unit": "COO",
+      "code": "PROCUREMENT",
+      "in_charge": [
+        "JASMINE"
+      ]
+    },
+    {
+      "unit": "COO",
+      "code": "CUSTOMER_SERVICE",
+      "in_charge": [
+        "PRINCESS"
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "XENZE_FOOD_SUPPLIES",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        {
+          "position": "MOD"
+        }
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "MATCHA_BAR"
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "OMI_SUSHI",
+      "second": [
+        "YOSHI",
+        "TON"
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "OMI_WAGYU",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        {
+          "position": "MOD"
+        }
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "OMI_BEKARI",
+      "in_charge": [
+        "NADA"
+      ],
+      "second": [
+        "COCO"
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "OMI_GELATO",
+      "in_charge": [
+        "BILLY"
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "LOCAL_HERO",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        {
+          "position": "MOD"
+        }
+      ]
+    },
+    {
+      "unit": "PRODUCT_DEVELOPMENT",
+      "code": "NEW_RAMEN",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        {
+          "position": "MOD"
+        }
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "MANUFACTURING_PL",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        "BILLY"
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "PRODUCTION",
+      "in_charge": [
+        "BILLY"
+      ],
+      "second": [
+        "HEE"
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "OMI_BEKARI",
+      "in_charge": [
+        "NADA"
+      ],
+      "second": [
+        "COCO"
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "OMI_GELATO",
+      "in_charge": [
+        "BILLY"
+      ],
+      "second": [
+        "NADA"
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "PURCHASING_DAILY",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        "BILLY"
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "MAINTENANCE",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        "BILLY"
+      ]
+    },
+    {
+      "unit": "MANUFACTURING",
+      "code": "CK_SUPPLY_CHAIN",
+      "in_charge": [
+        "COLIN"
+      ],
+      "second": [
+        "BILLY"
+      ]
+    },
+    {
+      "unit": "COMPLIANCE",
+      "code": "POLICIES_SOP"
+    },
+    {
+      "unit": "COMPLIANCE",
+      "code": "GUIDELINES"
+    },
+    {
+      "unit": "COMPLIANCE",
+      "code": "CONTROL_SYSTEMS"
+    },
+    {
+      "unit": "INTERNAL_AUDIT",
+      "code": "OUTLET_OPERATION_AUDIT"
+    },
+    {
+      "unit": "INTERNAL_AUDIT",
+      "code": "OUTLET_QUALITY_AUDIT",
+      "in_charge": [
+        "COLIN",
+        {
+          "position": "MOD"
+        }
+      ]
+    },
+    {
+      "unit": "INTERNAL_AUDIT",
+      "code": "MYSTERY_SHOPPER_AUDIT"
+    },
+    {
+      "unit": "INTERNAL_AUDIT",
+      "code": "CUSTOMER_FEEDBACK_AUDIT"
+    },
+    {
+      "unit": "INTERNAL_AUDIT",
+      "code": "CK_AUDIT",
+      "in_charge": [
+        "COLIN",
+        "BILLY"
+      ]
+    },
+    {
+      "unit": "INTERNAL_AUDIT",
+      "code": "INTERNAL_DEPARTMENT_AUDIT"
+    },
+    {
+      "unit": "LEGAL",
+      "code": "AGREEMENTS"
+    },
+    {
+      "unit": "LEGAL",
+      "code": "FRANCHISE_LEGAL"
+    },
+    {
+      "unit": "LEGAL",
+      "code": "IP_TRADEMARKS"
+    },
+    {
+      "unit": "CORPORATE_COMMUNICATION",
+      "code": "CORPORATE_COMMUNICATION"
+    },
+    {
+      "unit": "VISA_MIGRATION",
+      "code": "PLANNING_APPLICATION"
+    },
+    {
+      "unit": "GRANTS_SUBSIDIES",
+      "code": "SOURCING_APPLICATION"
+    },
+    {
+      "unit": "AWARDS",
+      "code": "SOURCING_APPLICATION"
+    },
+    {
+      "unit": "FINANCE_ACCOUNTS",
+      "code": "FINANCE_ACCOUNTS"
+    },
+    {
+      "unit": "PAYROLL_ADMIN",
+      "code": "RECRUITMENT"
+    },
+    {
+      "unit": "PAYROLL_ADMIN",
+      "code": "PAYROLL_LEAVE"
+    },
+    {
+      "unit": "PAYROLL_ADMIN",
+      "code": "ADMIN_DOCUMENTATION"
+    },
+    {
+      "unit": "IT",
+      "code": "OMI_RETAIL_SYSTEM",
+      "in_charge": [
+        "TEO"
+      ],
+      "second": [
+        "WEN_KANG"
+      ]
+    },
+    {
+      "unit": "IT",
+      "code": "IT_INFRASTRUCTURE"
+    },
+    {
+      "unit": "IT",
+      "code": "WEBSITE"
+    }
+  ],
+  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray (CONFIRM)."
 }

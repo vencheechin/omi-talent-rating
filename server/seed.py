@@ -55,8 +55,8 @@ def run(con, rng_seed=7, demo_staff=False):
                                    (code, nm, cc, hq)).lastrowid
 
     # Real organisation (HQ) from the Org Chart module. These people get NO generated ratings:
-    # demo scores are only created for the fictional outlet teams below (and Albus).
-    keys = orgchart.import_chart(con, orgchart.load_file(), outlet["HQ"])
+    # demo scores are only created for the fictional outlet teams below (demo_staff=True only).
+    keys = orgchart.import_chart(con, orgchart.load_file(), outlet["HQ"], outlet)
     dept = {r["code"]: r["id"] for r in rows(con, "SELECT id, code FROM departments")}
     counter = [0]
     people = []   # (emp_id, role, traits)
@@ -97,12 +97,12 @@ def run(con, rng_seed=7, demo_staff=False):
         return eid, uid
 
     # Fictional demo outlet teams (the org chart lists HQ functions only). OICs report to the COO
-    # (Retail Ops: PIC Management). Named demo person: Albus, Supervisor at OMI 380.
+    # (Retail Ops: PIC Management). (Albus, Supervisor at OMI 380, is a real person from org_chart.json.)
     for o in ("AU01", "AU02", "AU03", "AU04"):
         named = o == "AU01"
         oic, _ = emp(o, "RETAIL_OPS", "OIC", ray, "MANAGER", rng.choice([None, "core"]))
         sup, _ = emp(o, "RETAIL_OPS", "SUPERVISOR", oic, "MANAGER" if named else "EMPLOYEE",
-                     full_name="Albus" if named else None)
+                     full_name=None)
         if named:
             # Albus: others see strong Ability but weaker Mindset; Albus sees the opposite
             t = people[-1]["traits"]

@@ -14,7 +14,8 @@ export async function renderDashboard(main, [tab], ctx) {
   if (!TABS.includes(tab)) { location.hash = "#/dash/distribution"; return; }
   const { meta } = ctx;
   if (!st.cycle) st.cycle = meta.latest_cycle_id;
-  const cycles = meta.cycles.filter((c) => c.n > 0);
+  const rated = meta.cycles.filter((c) => c.n > 0);
+  const cycles = rated.length ? rated : meta.cycles.slice(0, 1);   // before any ratings: show the current cycle
   const cyc = cycles.find((c) => c.id === st.cycle);
   const byCtl = `<label>${esc(t("common.group_by"))}<select id="by" class="input">${options(
     ["outlet", "department", "country"].map((b) => ({ value: b, label: t("common." + b) })), st.by, null, { placeholder: false })}</select></label>`;

@@ -44,14 +44,24 @@ class OrgChart(unittest.TestCase):
 
     def test_chain_and_heads(self):
         chain = [c["full_name"] for c in orgchart.chain(self.con, self.ids["Kenny"])]
-        self.assertEqual(chain, ["Ivy", "Aggie Ye", "Ven Chin"])
+        self.assertEqual(chain, ["Aggie Ye", "Ven Chin"])
         self.assertIn("COO", orgchart.heads_of(self.con, self.ids["Ray"]))
 
     def test_department_scope_includes_sub_departments(self):
-        louise = db.one(self.con, "SELECT id FROM users WHERE employee_id = ?", (self.ids["Louise Tan"],))
+        ray = db.one(self.con, "SELECT id FROM users WHERE employee_id = ?", (self.ids["Ray"],))
         legal = db.one(self.con, "SELECT id FROM departments WHERE code = 'LEGAL_COMPLIANCE'")["id"]
         self.assertTrue(len(orgchart.unit_and_below(self.con, legal)) >= 8)
-        self.assertIsNotNone(access.scope_employee_ids(self.con, access.load_user(self.con, louise["id"])))
+        scope = access.scope_employee_ids(self.con, access.load_user(self.con, ray["id"]))
+        self.assertTrue(scope is None or self.ids["Albus"] in scope)   # Retail Ops is a sub-department of COO
+
+    def test_roster_changes(self):
+        for gone in ("Louise Tan", "Luan", "Ivy"):
+            self.assertNotIn(gone, self.ids)
+        albus = db.one(self.con, """SELECT e.position_code, o.name AS outlet, m.full_name AS manager FROM employees e
+            JOIN outlets o ON o.id = e.outlet_id JOIN employees m ON m.id = e.manager_id WHERE e.full_name = 'Albus'""")
+        self.assertEqual((albus["position_code"], albus["outlet"], albus["manager"]), ("SUPERVISOR", "OMI 380", "Ray"))
+        legal = db.one(self.con, "SELECT head_employee_id FROM departments WHERE code = 'LEGAL_COMPLIANCE'")
+        self.assertIsNone(legal["head_employee_id"])
 
     def test_real_people_have_no_generated_ratings(self):
         n = db.one(self.con, """SELECT COUNT(*) AS n FROM assessments a JOIN employees e ON e.id = a.employee_id
