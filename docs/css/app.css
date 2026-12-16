@@ -600,3 +600,8 @@ td.num.below { color: var(--r1); font-weight: 700; }
 .al-low { color: var(--r1); border-color: var(--r1); background: color-mix(in srgb, var(--r1) 12%, white); }
 .pm-names { display: block; font-size: .75rem; line-height: 1.3; }
 .pm-names a { display: block; }
+/* 2.0 role score as a tile (same look as Mindset / Passion / Ability, one column) */
+.role-block { margin-top: 1rem; }
+.role-h { font-size: 1rem; margin: 0 0 .4rem; color: var(--navy); }
+.role-block .tiles { margin-bottom: .3rem; }
+.tile-role { border-top-color: var(--gold, #b08d57); }

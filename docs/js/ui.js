@@ -1,5 +1,5 @@
 // Small rendering helpers shared by all views.
-import { t } from "./i18n.js?v=d842dc8688a3";
+import { t } from "./i18n.js?v=c9fd2cc70556";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

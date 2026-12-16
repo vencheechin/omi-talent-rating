@@ -51,6 +51,16 @@ export function scoreTiles(talent) {
   return `<div class="tiles">${tile("mindset")}${tile("passion")}${tile("ability")}</div>`;
 }
 
+// Section 2.0 score, shown as a tile like Mindset / Passion / Ability but kept apart from them
+export function roleTile(role) {
+  if (!role) return "";
+  return `<div class="role-block"><h3 class="role-h">2.0 ${esc(t("layer.2"))}</h3>
+    <div class="tiles"><div class="tile tile-role"><span class="tile-k">${esc(t("layer.2.tile"))}</span>
+      <span class="tile-sub">${esc(t("roleset." + role.role_set))}</span>
+      <span class="tile-v">${fmt(role.score)}</span>${role.score != null ? levelChip(role.level) : ""}</div></div>
+    <p class="muted small">${esc(t("layer.2.short"))}</p></div>`;
+}
+
 export function cultureBars(culture) {
   const dims = ["ALTRUISM", "GRATITUDE", "GROWTH_MINDSET", "NVC", "LONG_TERM_THINKING", "CULTURE_INFLUENCE",
     "OWNERSHIP", "VALUE_CREATION", "TALENT_DEVELOPMENT"];
@@ -101,8 +111,7 @@ export async function renderReport(main, [id], ctx) {
       <a class="btn" href="#/360/${a.employee_id}">${esc(t("ts.view"))}</a></div></div>
     <div class="grid2">
       <section class="card"><h2>${esc(t("report.talent"))}</h2>${scoreTiles(a.talent)}
-        ${a.role ? `<div class="role-pv"><small>2.0 ${esc(t("layer.2"))} · ${esc(t("roleset." + a.role.role_set))}</small>
-          <b>${fmt(a.role.score)}</b> ${a.role.score != null ? levelChip(a.role.level) : ""}<small class="muted">${esc(t("layer.2.short"))}</small></div>` : ""}
+        ${roleTile(a.role)}
       </section>
       <section class="card"><h2>${esc(t("report.nine_box"))} ${boxChip(a.nine_box.box_code)}</h2>${nineBoxGrid(a.nine_box.box_code)}</section>
       <section class="card"><h2>${esc(t("report.culture"))}</h2>${cultureBars(a.culture)}</section>

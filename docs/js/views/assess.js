@@ -1,8 +1,8 @@
 // Assessment Setup + questionnaire. All inputs are dropdowns except two 200-char text fields.
-import { t } from "../i18n.js?v=d842dc8688a3";
-import { get, post } from "../api.js?v=d842dc8688a3";
-import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js?v=d842dc8688a3";
-import { scoreTiles, gateAndRisk } from "./assessments.js?v=d842dc8688a3";
+import { t } from "../i18n.js?v=c9fd2cc70556";
+import { get, post } from "../api.js?v=c9fd2cc70556";
+import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js?v=c9fd2cc70556";
+import { scoreTiles, gateAndRisk, roleTile } from "./assessments.js?v=c9fd2cc70556";
 
 let state = null;
 let employees = null;
@@ -139,7 +139,7 @@ function renderQuestions(main, ctx) {
       <div class="layer-h"><span class="step step-h">1.0</span><div><b>${esc(t("layer.1"))}</b><small>${esc(t("layer.1.note"))}</small></div></div>
       ${secs.map((s, i) => `${s.rule !== "ALL" ? `<div class="layer-h layer-2"><span class="step step-h">2.0</span><div><b>${esc(t("layer.2"))}</b><small>${esc(t("layer.2.note"))}</small></div></div>` : ""}
       <fieldset class="sec sec-${s.code.toLowerCase()}">
-        <legend class="sec-title">${s.rule === "ALL" ? `${i + 1}. ` : `${esc(t("section.letter." + s.code))} `}${esc(t("section." + s.code))}</legend>
+        <legend class="sec-title">${s.rule === "ALL" ? `1.${i + 1} ` : "2.1 "}${esc(t("section." + s.code))}</legend>
         ${guideFor(s.code)}
         ${s.rule !== "ALL" ? `<p class="cond">${esc(t("form.shown_role", { role: t("roleset." + s.rule.slice(5)) }))}</p>` : ""}
         ${s.questions.map((q) => `<div class="qrow${state.errors["q." + q] ? " has-err" : ""}">
@@ -256,9 +256,7 @@ function renderPreview(main) {
     <div class="pv-box">${boxChip(nb.box)}</div>
     ${nineBoxGrid(nb.box)}
     ${gateAndRisk({ core_gate_fail_reasons: nb.core_gate_fail_reasons, culture_risk_reasons: previewData.risk.reasons })}
-    ${previewData.role ? `<div class="role-pv"><small>2.0 ${esc(t("layer.2"))} · ${esc(t("roleset." + previewData.role.role_set))}</small>
-      <b>${fmt(previewData.role.score)}</b> ${previewData.role.score != null ? levelChip(previewData.role.level) : ""}
-      <small class="muted">${esc(t("layer.2.short"))}</small></div>` : ""}`;
+    ${roleTile(previewData.role)}`;
 }
 
 function validate(meta) {

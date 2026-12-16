@@ -145,6 +145,8 @@ Its settings are in `server/three_sixty.py` (marked `CONFIRM`).
 
 - 2.0 is stored in `role_scores`, never read by talent scoring, Nine Box or the Core gate (test `test_layers`).
   COO and CMO sets follow the job title; the others follow the position. FOH, BOH, MOD, Supervisor, HQ Staff and the CEO get no 2.0 set.
+- On screen the sections are numbered per layer: 1.1 Mindset, 1.2 Passion, 1.3 Ability, then **2.1** for whichever
+  role set applies (each person sees only one). The 2.1–2.6 numbers above are the role sets' reference codes.
 - The old "Leadership (L1–L6)" section is replaced by 2.1 OIC; the Area Manager set (AM1–AM8) is now 2.2.
 - **Profile** shows 1.0, 2.0, the 360° comparison and 3.0 together.
 - **360° comparison:** Self / Manager / Peer / Subordinate / Organisation average for Mindset, Passion and Ability.
