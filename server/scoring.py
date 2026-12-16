@@ -155,6 +155,20 @@ def nine_box(talent, risk):
     return {"box": box, "core_gate_passed": not fails, "core_gate_fail_reasons": fails}
 
 
+def role_standard(position_code, mindset, passion):
+    """Minimum Mindset and Passion for the position (questionnaire.ROLE_STANDARD_*). A dimension with no
+    score (all N/O) is reported as unknown (None), not as a failure."""
+    import questionnaire as qn
+    group = qn.ROLE_STANDARD_GROUP.get(position_code)
+    if not group:
+        return None
+    minimum = qn.ROLE_STANDARD_MIN[group]
+    ok = lambda v: None if v is None else v >= minimum
+    m_ok, p_ok = ok(mindset), ok(passion)
+    return {"group": group, "min": minimum, "mindset_ok": m_ok, "passion_ok": p_ok,
+            "meets": None if m_ok is None and p_ok is None else (m_ok is not False and p_ok is not False)}
+
+
 def score_assessment(ratings):
     """Full scoring of one assessment. ratings: {question_code: int|None}."""
     culture = culture_scores(ratings)

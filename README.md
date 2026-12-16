@@ -136,6 +136,19 @@ OMI 380: **Ven** (Area Manager) → **Ray** (OIC) → **Albus** (Supervisor) →
 (self, manager, 3 peers, 4 subordinates). She rates her Mindset well above how others see it (blind spots) and her
 Ability below (hidden strengths).
 
+## Role standard (minimum Mindset & Passion)
+Set by HQ on 16 Dec 2026, in `server/questionnaire.py` (`ROLE_STANDARD_*`):
+
+| Position group | Mindset and Passion must each be at least |
+|---|---|
+| Area Manager and HQ (HQ Staff, HQ Manager, DIC, Executive) | 4.0 |
+| OIC | 3.5 |
+| Outlet staff (FOH, BOH, MOD, Supervisor) | 3.0 |
+
+Shown on every assessment report (✓ / ✕), on the profile (warning under the score) and as the
+**Below role standard** flag on the High Risk dashboard. It is a check only: Nine Box and talent classification are unchanged.
+**Confirm:** whether all HQ positions (not only HQ Staff) use 4.0, and whether Supervisor and MOD count as staff (3.0).
+
 ## Rating guide
 Mindset, Passion and Ability each show HQ's High / Medium / Low criteria above their questions. The guide says
 5 = High, 3–4 = Medium, 1–2 = Low (`crit.*` keys in i18n). Leadership and Area Manager sections keep the generic 1–5 guide.

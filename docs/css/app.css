@@ -570,3 +570,7 @@ a.pchip:hover { border-color: var(--navy); }
 .hm-legend { flex-wrap: wrap; gap: .4rem .9rem; }
 .hm-key { display: inline-flex; align-items: center; gap: .35rem; }
 .hm-legend .hm-sw { width: 26px; height: 14px; border-radius: 4px; }
+.rs-list { list-style: none; padding: 0; margin: .3rem 0; display: flex; gap: 1.2rem; }
+.rs-ok { color: var(--r5); } .rs-no { color: var(--r1); font-weight: 700; }
+td.num.below { color: var(--r1); font-weight: 700; }
+.flag-below_role_standard { background: color-mix(in srgb, var(--r2) 18%, var(--white)); color: color-mix(in srgb, var(--r2) 80%, #000); border: 1px solid var(--r2); }

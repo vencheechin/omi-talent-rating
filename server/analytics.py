@@ -127,10 +127,13 @@ def high_risk(con, scope, cycle_id):
             flags.append("HIGH_TURNOVER")
         if r["culture_risk"]:
             flags.append("SEVERE_CULTURE_RISK" if r["severe_culture_risk"] else "CULTURE_RISK")
+        rs = scoring.role_standard(r["position_code"], r["mindset"], r["passion"])
+        if rs and rs["meets"] is False:
+            flags.append("BELOW_ROLE_STANDARD")
         if flags:
             people.append({k: r[k] for k in ("employee_id", "full_name", "position_code", "outlet_name",
                                               "department_code", "box_code", "mindset", "passion", "ability",
-                                              "turnover_risk")} | {"flags": flags})
+                                              "turnover_risk")} | {"flags": flags, "role_standard": rs})
     for r in extra:
         if r["employee_id"] not in seen and r["turnover_risk"] == "HIGH":
             people.append(dict(r, box_code=None, mindset=None, passion=None, ability=None, flags=["HIGH_TURNOVER"]))
@@ -138,7 +141,9 @@ def high_risk(con, scope, cycle_id):
                for k in ("LOW_MINDSET_HIGH_ABILITY", "HIGH_TURNOVER")}
     summary["CULTURE_RISK"] = sum(1 for p in people if any("CULTURE_RISK" in f for f in p["flags"]))
     summary["SEVERE_CULTURE_RISK"] = sum(1 for p in people if "SEVERE_CULTURE_RISK" in p["flags"])
-    order = {"SEVERE_CULTURE_RISK": 0, "LOW_MINDSET_HIGH_ABILITY": 1, "HIGH_TURNOVER": 2, "CULTURE_RISK": 3}
+    summary["BELOW_ROLE_STANDARD"] = sum(1 for p in people if "BELOW_ROLE_STANDARD" in p["flags"])
+    order = {"SEVERE_CULTURE_RISK": 0, "LOW_MINDSET_HIGH_ABILITY": 1, "BELOW_ROLE_STANDARD": 2, "HIGH_TURNOVER": 3,
+             "CULTURE_RISK": 4}
     people.sort(key=lambda p: (min(order[f] for f in p["flags"]), -len(p["flags"]), p["full_name"]))
     return {"assessed": len(data), "summary": summary, "people": people}
 

@@ -598,5 +598,14 @@
   "crit.LOW": "低",
   "crit.score.HIGH": "5",
   "crit.score.MEDIUM": "3–4",
-  "crit.score.LOW": "1–2"
+  "crit.score.LOW": "1–2",
+  "flag.BELOW_ROLE_STANDARD": "未达岗位标准",
+  "rs.title": "岗位标准：思维与热情",
+  "rs.rule": "{group}：思维与热情均须至少 {min}。",
+  "rs.group.SENIOR": "区域经理及总部人员",
+  "rs.group.OIC": "门店负责人（OIC）",
+  "rs.group.STAFF": "门店员工",
+  "rs.meets": "达到岗位标准。",
+  "rs.below": "未达岗位标准。",
+  "rs.unknown": "评分不足，无法判断（N/O）。"
 }

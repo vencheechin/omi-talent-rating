@@ -598,5 +598,14 @@
   "crit.LOW": "Low",
   "crit.score.HIGH": "5",
   "crit.score.MEDIUM": "3–4",
-  "crit.score.LOW": "1–2"
+  "crit.score.LOW": "1–2",
+  "flag.BELOW_ROLE_STANDARD": "Below role standard",
+  "rs.title": "Role standard: Mindset & Passion",
+  "rs.rule": "{group}: Mindset and Passion must each be at least {min}.",
+  "rs.group.SENIOR": "Area Manager and HQ",
+  "rs.group.OIC": "OIC",
+  "rs.group.STAFF": "Outlet staff",
+  "rs.meets": "Meets the role standard.",
+  "rs.below": "Below the role standard.",
+  "rs.unknown": "Not enough ratings to check (N/O)."
 }

@@ -64,6 +64,16 @@ export function cultureBars(culture) {
   }).join("")}</ul>`;
 }
 
+export function roleStandard(rs) {
+  if (!rs) return "";
+  const row = (k, ok, v) => `<li class="${ok === false ? "rs-no" : ok ? "rs-ok" : ""}">${esc(t("talent." + k))}: <b>${fmt(v)}</b>
+    ${ok === false ? "✕" : ok ? "✓" : "–"}</li>`;
+  return `<div class="gate ${rs.meets === false ? "gate-no" : "gate-ok"}"><b>${esc(t("rs.title"))}</b>
+    <p>${esc(t("rs.rule", { group: t("rs.group." + rs.group), min: rs.min.toFixed(1) }))}</p>
+    <ul class="rs-list">${row("mindset", rs.mindset_ok, rs._m)}${row("passion", rs.passion_ok, rs._p)}</ul>
+    <p>${esc(t(rs.meets === false ? "rs.below" : rs.meets ? "rs.meets" : "rs.unknown"))}</p></div>`;
+}
+
 export function gateAndRisk(nb) {
   const reasons = (nb.core_gate_fail_reasons || []);
   const risk = (nb.culture_risk_reasons || nb.reasons || []);
@@ -96,7 +106,7 @@ export async function renderReport(main, [id], ctx) {
       </section>
       <section class="card"><h2>${esc(t("report.nine_box"))} ${boxChip(a.nine_box.box_code)}</h2>${nineBoxGrid(a.nine_box.box_code)}</section>
       <section class="card"><h2>${esc(t("report.culture"))}</h2>${cultureBars(a.culture)}</section>
-      <section class="card">${gateAndRisk(a.nine_box)}
+      <section class="card">${roleStandard(a.role_standard && Object.assign({ _m: a.talent && a.talent.mindset, _p: a.talent && a.talent.passion }, a.role_standard))}${gateAndRisk(a.nine_box)}
         <h3>${esc(t("form.biggest_strength"))}</h3><p>${esc(t("dim." + a.biggest_strength))}</p>
         <h3>${esc(t("form.biggest_development"))}</h3><p>${esc(t("dim." + a.biggest_development))}</p>
         ${a.outstanding_example ? `<h3>${esc(t("form.outstanding_example"))}</h3><p class="quote">${esc(a.outstanding_example)}</p>` : ""}

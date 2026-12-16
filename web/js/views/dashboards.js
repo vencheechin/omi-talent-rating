@@ -140,7 +140,7 @@ async function pipeline(el, d, ctx, main) {
 // ---------------------------------------------------------------- 4. high risk
 async function risk(el, d, ctx, main) {
   const { meta, me } = ctx;
-  const flags = ["LOW_MINDSET_HIGH_ABILITY", "HIGH_TURNOVER", "CULTURE_RISK", "SEVERE_CULTURE_RISK"];
+  const flags = ["BELOW_ROLE_STANDARD", "LOW_MINDSET_HIGH_ABILITY", "HIGH_TURNOVER", "CULTURE_RISK", "SEVERE_CULTURE_RISK"];
   el.innerHTML = `
     <div class="kpis">${flags.map((f) => `<div class="kpi kpi-${f === "CULTURE_RISK" ? "r1" : "r2"}"><span>${esc(t("flag." + f))}</span><b>${d.summary[f]}</b>
       <small>${esc(t("common.n_assessed", { n: d.assessed }))}</small></div>`).join("")}</div>
@@ -150,11 +150,12 @@ async function risk(el, d, ctx, main) {
       <div class="field field-btn"><button class="btn" type="submit">${esc(t("common.save"))}</button></div></form></section>` : ""}
     <section class="card"><h2>${esc(t("dash.risk"))}</h2><p class="muted small">${esc(t("riskdash.subtitle"))}</p>
       ${d.people.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.employee"))}</th><th>${esc(t("riskdash.flags"))}</th>
-        <th>${esc(t("report.nine_box"))}</th><th class="num">${esc(t("talent.mindset"))}</th><th class="num">${esc(t("talent.ability"))}</th>
+        <th>${esc(t("report.nine_box"))}</th><th class="num">${esc(t("talent.mindset"))}</th><th class="num">${esc(t("talent.passion"))}</th><th class="num">${esc(t("talent.ability"))}</th>
         <th>${esc(t("turnover.title"))}</th><th class="hide-sm">${esc(t("common.outlet"))}</th></tr></thead><tbody>
         ${d.people.map((p) => `<tr><td><a href="#/employee/${p.employee_id}">${esc(p.full_name)}</a><small class="sub">${esc(t("position." + p.position_code))}</small></td>
           <td>${p.flags.map((f) => `<span class="flag flag-${f.toLowerCase()}">${esc(t("flag." + f))}</span>`).join(" ")}</td>
-          <td>${p.box_code ? boxChip(p.box_code) : "–"}</td><td class="num">${fmt(p.mindset)}</td><td class="num">${fmt(p.ability)}</td>
+          <td>${p.box_code ? boxChip(p.box_code) : "–"}</td><td class="num${p.role_standard && p.role_standard.mindset_ok === false ? " below" : ""}">${fmt(p.mindset)}</td>
+          <td class="num${p.role_standard && p.role_standard.passion_ok === false ? " below" : ""}">${fmt(p.passion)}</td><td class="num">${fmt(p.ability)}</td>
           <td>${p.turnover_risk ? `<span class="tr tr-${p.turnover_risk.toLowerCase()}">${esc(t("turnover." + p.turnover_risk))}</span>` : "–"}</td>
           <td class="hide-sm">${esc(p.outlet_name)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted pad">${esc(t("common.none"))}</p>`}
     </section>`;

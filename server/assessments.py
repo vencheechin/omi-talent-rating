@@ -145,5 +145,7 @@ def detail(con, aid):
     for k in ("core_gate_fail_reasons", "culture_risk_reasons"):
         nb[k] = json.loads(nb.get(k) or "[]")
     a["nine_box"] = nb
+    t = a["talent"] or {}
+    a["role_standard"] = scoring.role_standard(a["position_code"], t.get("mindset"), t.get("passion"))
     a["growth"] = growth.load(con, aid) if a["reviewer_type"] == "SELF" else None
     return a

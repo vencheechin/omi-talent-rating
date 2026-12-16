@@ -142,6 +142,7 @@ def meta(con, user, q, body, args):
     return {
         "outlets": rows(con, "SELECT id, code, name, country_code, is_hq FROM outlets WHERE active = 1 ORDER BY is_hq DESC, name"),
         "anonymous_groups": sorted(settings.anonymous_groups(con)),
+        "role_standard": {"min": qn.ROLE_STANDARD_MIN, "group": qn.ROLE_STANDARD_GROUP},
         "departments": rows(con, """SELECT id, code, kind, parent_id FROM departments
                                     WHERE active = 1 AND kind != 'COMPANY' ORDER BY seq, code"""),
         "positions": rows(con, "SELECT * FROM positions ORDER BY rank, code"),

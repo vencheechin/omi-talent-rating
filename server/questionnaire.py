@@ -39,6 +39,16 @@ POSITIONS = [
     ("EXECUTIVE", 7, 1, 0),
 ]
 
+# Role standard (HQ, 16 Dec 2026): minimum Mindset AND Passion score expected for each position group.
+# Applied as a check and a risk flag; it does not change Nine Box or talent classification.
+ROLE_STANDARD_MIN = {"SENIOR": 4.0, "OIC": 3.5, "STAFF": 3.0}
+ROLE_STANDARD_GROUP = {
+    "AREA_MANAGER": "SENIOR", "HQ_STAFF": "SENIOR", "HQ_MANAGER": "SENIOR",   # "Area Manager and HQ staff"
+    "DIC": "SENIOR", "EXECUTIVE": "SENIOR",                                    # CONFIRM: all HQ positions at 4.0
+    "OIC": "OIC",
+    "FOH": "STAFF", "BOH": "STAFF", "MOD": "STAFF", "SUPERVISOR": "STAFF",      # CONFIRM: Supervisor and MOD count as staff
+}
+
 REVIEWER_TYPES = ["SELF", "MANAGER", "PEER", "DIRECT_REPORT"]
 
 CYCLE_PERIODS = ["Q1", "Q2", "Q3", "Q4", "H1", "H2"]
