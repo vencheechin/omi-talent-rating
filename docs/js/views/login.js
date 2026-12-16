@@ -1,7 +1,7 @@
 // DEMO sign-in: pick a seeded account. Production replaces this with company SSO.
-import { t } from "../i18n.js?v=c9fd2cc70556";
-import { get, post } from "../api.js?v=c9fd2cc70556";
-import { esc, errMsg, posLabel } from "../ui.js?v=c9fd2cc70556";
+import { t } from "../i18n.js?v=9c8f8f932e26";
+import { get, post } from "../api.js?v=9c8f8f932e26";
+import { esc, errMsg, posLabel, roleLabel } from "../ui.js?v=9c8f8f932e26";
 
 let users = null;
 let query = "";
@@ -20,7 +20,7 @@ export async function renderLogin(main, _params, ctx) {
       .join(" ").toLowerCase().includes(q)).slice(0, 60);
     list.innerHTML = shown.map((u) => `<li><button type="button" data-id="${u.id}">
       <span class="u-name">${esc(u.full_name)}</span>
-      <span class="u-meta"><span class="role role-${u.role.toLowerCase()}">${esc(t("role." + u.role))}</span>
+      <span class="u-meta"><span class="role role-${u.role.toLowerCase()}">${esc(roleLabel(u))}</span>
       ${esc(posLabel(u))} · ${esc(u.outlet_name)}</span></button></li>`).join("");
   };
   draw();

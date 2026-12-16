@@ -61,7 +61,8 @@ CREATE TABLE IF NOT EXISTS users (
     id              INTEGER PRIMARY KEY,
     employee_id     INTEGER NOT NULL UNIQUE REFERENCES employees(id),
     role            TEXT NOT NULL CHECK (role IN ('EMPLOYEE','MANAGER','DEPT_MANAGER','DIC','COO','CEO')),
-    preferred_lang  TEXT NOT NULL DEFAULT 'en'
+    preferred_lang  TEXT NOT NULL DEFAULT 'en',
+    is_admin        INTEGER NOT NULL DEFAULT 0      -- system admin (Settings); set from org_chart.json "admin"
 );
 
 -- Extra data scope for DIC / Department Manager (department and/or outlet grants)

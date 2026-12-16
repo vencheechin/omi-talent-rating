@@ -12,7 +12,9 @@ from db import now, rows
 
 ANON_GROUPS = ["PEER", "DIRECT_REPORT", "MANAGER"]
 DEFAULTS = {"anon.PEER": "1", "anon.DIRECT_REPORT": "1", "anon.MANAGER": "0"}
-ADMIN_ROLES = ("CEO", "COO")
+def is_admin(user):
+    """System admins (Settings) are named in org_chart.json ("admin": true): Ven Chin, Teo, Ray."""
+    return bool(user.get("is_admin"))
 
 
 def all_settings(con):

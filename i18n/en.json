@@ -688,5 +688,8 @@
   "cmp.align.HIGH": "High Alignment",
   "cmp.align.MODERATE": "Medium Alignment",
   "cmp.align.LOW": "Low Alignment",
-  "layer.2.tile": "Role Effectiveness"
+  "layer.2.tile": "Role Effectiveness",
+  "title.short.CEO": "CEO",
+  "title.short.COO": "COO",
+  "title.short.CMO": "CMO"
 }

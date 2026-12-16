@@ -1,10 +1,11 @@
 // Assessment list and single assessment report.
 import { t } from "../i18n.js";
-import { get } from "../api.js";
+import { get, onSessionChange } from "../api.js";
 import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js";
 import { growthPanel } from "./happiness.js";
 
 let filterCycle = "";
+onSessionChange(() => { filterCycle = ""; });
 
 export async function renderList(main, _p, ctx) {
   const { meta } = ctx;

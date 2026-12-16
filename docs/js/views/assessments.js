@@ -1,10 +1,11 @@
 // Assessment list and single assessment report.
-import { t } from "../i18n.js?v=c9fd2cc70556";
-import { get } from "../api.js?v=c9fd2cc70556";
-import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js?v=c9fd2cc70556";
-import { growthPanel } from "./happiness.js?v=c9fd2cc70556";
+import { t } from "../i18n.js?v=9c8f8f932e26";
+import { get, onSessionChange } from "../api.js?v=9c8f8f932e26";
+import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js?v=9c8f8f932e26";
+import { growthPanel } from "./happiness.js?v=9c8f8f932e26";
 
 let filterCycle = "";
+onSessionChange(() => { filterCycle = ""; });
 
 export async function renderList(main, _p, ctx) {
   const { meta } = ctx;

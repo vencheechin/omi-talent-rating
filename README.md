@@ -77,6 +77,11 @@ browser, so two people do not see each other's entries. Add `?reset` to the addr
 Rebuild after any change with `python3 tools/build_pages.py`, then commit `docs/`.
 For a shared database, run `server/app.py` on a cloud host instead (see "Cloud / database ready").
 
+**Speed:** the page answers from a copy of earlier answers kept in the browser, while Python starts in the
+background, and fills that copy with the usual pages as soon as Python is ready. The sign-in list and texts are
+prebuilt. Any change you submit clears the copy. Every build gets a new version number in all file addresses,
+so a browser never mixes an old and a new build.
+
 ## Org Chart module (standalone)
 `server/orgchart.py` owns organisation structure; every other module reads it through its helpers
 (`downline`, `direct_reports`, `chain`, `unit_and_below`, `responsibilities`, `chart`).
@@ -103,6 +108,7 @@ For a shared database, run `server/app.py` on a cloud host instead (see "Cloud /
    No one is assigned the DIC role yet.
 
 ## Admin settings: reviewer names
+**Admins** (can change Settings): Ven Chin, Teo and Ray, set by `"admin": true` in `org/org_chart.json`.
 *Settings* (CEO / COO) chooses, for **Same level (Peer)**, **Subordinate** and **Superior (Manager)** reviews, whether
 the person being reviewed sees the reviewer's name or "Anonymous". Defaults: peers and subordinates anonymous,
 superior named. The change applies at once, to past and new reviews. Managers and HQ with access always see names.

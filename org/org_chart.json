@@ -11,7 +11,8 @@
       "position": "EXECUTIVE",
       "role": "CEO",
       "unit": "STRATEGY",
-      "reports_to": null
+      "reports_to": null,
+      "admin": true
     },
     {
       "key": "RAY",
@@ -21,7 +22,8 @@
       "position": "EXECUTIVE",
       "role": "COO",
       "unit": "COO",
-      "reports_to": "VEN"
+      "reports_to": "VEN",
+      "admin": true
     },
     {
       "key": "AGGIE",
@@ -76,7 +78,8 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "IT",
-      "reports_to": "VEN"
+      "reports_to": "VEN",
+      "admin": true
     },
     {
       "key": "KUN",

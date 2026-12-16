@@ -688,5 +688,8 @@
   "cmp.align.HIGH": "高一致性",
   "cmp.align.MODERATE": "中一致性",
   "cmp.align.LOW": "低一致性",
-  "layer.2.tile": "岗位效能"
+  "layer.2.tile": "岗位效能",
+  "title.short.CEO": "首席执行官",
+  "title.short.COO": "首席运营官",
+  "title.short.CMO": "首席营销官"
 }

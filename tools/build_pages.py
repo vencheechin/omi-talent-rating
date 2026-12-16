@@ -59,8 +59,18 @@ for d, _dirs, files in os.walk(os.path.join(OUT, "js")):
             src = re.sub(r'(from\s+"\.{1,2}/[^"?]+\.js)"', r'\1?v=%s"' % digest, src)
             with open(p, "w", encoding="utf-8") as f:
                 f.write(src)
+# Answers that need no sign-in, computed now so the first page appears before Python has started
+code = ("import sys, json; sys.path.insert(0, %r); import app; app.open_db(%r); out = {}\n"
+        "for p in ['/api/demo-users', '/api/i18n/en', '/api/i18n/zh-Hans']:\n"
+        "    s, d = app.dispatch('GET', p, None, b''); assert s == 200, p; out[p] = d\n"
+        "print(json.dumps(out, ensure_ascii=False))") % (os.path.join(ROOT, "server"), db + ".tmp")
+shutil.copy(db, db + ".tmp")   # work on a copy: the shipped database stays byte-identical
+prebuilt = json.loads(subprocess.run([sys.executable, "-I", "-c", code], check=True, capture_output=True, text=True).stdout)
+for ext in ("", "-shm", "-wal"):
+    if os.path.exists(db + ".tmp" + ext):
+        os.remove(db + ".tmp" + ext)
 with open(os.path.join(OUT, "bundle.json"), "w", encoding="utf-8") as f:
-    json.dump({"version": digest, "files": bundle}, f, ensure_ascii=False)
+    json.dump({"version": digest, "files": bundle, "prebuilt": prebuilt}, f, ensure_ascii=False)
 shutil.copy(os.path.join(ROOT, "tools", "backend.js"), os.path.join(OUT, "backend.js"))
 
 idx = os.path.join(OUT, "index.html")

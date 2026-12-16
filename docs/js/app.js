@@ -1,17 +1,17 @@
 // App shell: router, top bar, language switcher, session.
-import * as i18n from "./i18n.js?v=c9fd2cc70556";
-import { t } from "./i18n.js?v=c9fd2cc70556";
-import { get, post, put, setToken, hasToken } from "./api.js?v=c9fd2cc70556";
-import { esc, errMsg } from "./ui.js?v=c9fd2cc70556";
-import { renderLogin } from "./views/login.js?v=c9fd2cc70556";
-import { renderList, renderReport } from "./views/assessments.js?v=c9fd2cc70556";
-import { renderForm } from "./views/assess.js?v=c9fd2cc70556";
-import { renderDashboard } from "./views/dashboards.js?v=c9fd2cc70556";
-import { renderProfile } from "./views/profile.js?v=c9fd2cc70556";
-import { renderThreeSixty } from "./views/threesixty.js?v=c9fd2cc70556";
-import { renderHappiness } from "./views/happiness.js?v=c9fd2cc70556";
-import { renderOrg } from "./views/org.js?v=c9fd2cc70556";
-import { renderSettings } from "./views/settings.js?v=c9fd2cc70556";
+import * as i18n from "./i18n.js?v=9c8f8f932e26";
+import { t } from "./i18n.js?v=9c8f8f932e26";
+import { get, post, put, setToken, hasToken } from "./api.js?v=9c8f8f932e26";
+import { esc, errMsg, roleLabel } from "./ui.js?v=9c8f8f932e26";
+import { renderLogin } from "./views/login.js?v=9c8f8f932e26";
+import { renderList, renderReport } from "./views/assessments.js?v=9c8f8f932e26";
+import { renderForm } from "./views/assess.js?v=9c8f8f932e26";
+import { renderDashboard } from "./views/dashboards.js?v=9c8f8f932e26";
+import { renderProfile } from "./views/profile.js?v=9c8f8f932e26";
+import { renderThreeSixty } from "./views/threesixty.js?v=9c8f8f932e26";
+import { renderHappiness } from "./views/happiness.js?v=9c8f8f932e26";
+import { renderOrg } from "./views/org.js?v=9c8f8f932e26";
+import { renderSettings } from "./views/settings.js?v=9c8f8f932e26";
 
 const ctx = { me: null, meta: null };
 const root = document.getElementById("app");
@@ -46,7 +46,7 @@ function shell(active) {
     me.can_view_dashboards ? ["#/dash/distribution", "nav.dashboards", "dash"] : null,
     ["#/happy/heatmap", "nav.happiness", "happy"],
     ["#/org/structure", "nav.org", "org"],
-    ["CEO", "COO"].includes(me.role) ? ["#/settings", "nav.settings", "settings"] : null,
+    me.is_admin ? ["#/settings", "nav.settings", "settings"] : null,
     ["#/employee/" + me.employee_id, "nav.profile", "profile"],
   ].filter(Boolean);
   root.innerHTML = `
@@ -55,7 +55,7 @@ function shell(active) {
       <nav class="mainnav">${nav.map(([h, k, id]) => `<a href="${h}" class="${active === id ? "on" : ""}">${esc(t(k))}</a>`).join("")}</nav>
       <div class="top-r">
         ${langSwitch()}
-        <div class="who"><b>${esc(me.full_name)}</b><small>${esc(t("role." + me.role))}</small></div>
+        <div class="who"><b>${esc(me.full_name)}</b><small>${esc(roleLabel(me))}</small></div>
         <button type="button" class="btn-ghost" id="logout">${esc(t("nav.logout"))}</button>
       </div>
     </header>

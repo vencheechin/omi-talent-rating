@@ -1,5 +1,5 @@
 // Small rendering helpers shared by all views.
-import { t } from "./i18n.js?v=c9fd2cc70556";
+import { t } from "./i18n.js?v=9c8f8f932e26";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -75,6 +75,9 @@ export function toast(msg, kind = "ok") {
   setTimeout(() => el.classList.add("out"), 2600);
   setTimeout(() => el.remove(), 3100);
 }
+
+// Label under a person's name: their job title (CEO, COO, CMO) if they have one, else their system role
+export const roleLabel = (u) => u.job_title ? t("title.short." + u.job_title) : t("role." + u.role);
 
 export function errMsg(e) {
   const code = e && e.body && e.body.error;

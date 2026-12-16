@@ -1,12 +1,13 @@
 // Org Chart module UI: structure, people and responsibility coverage. Visible to everyone signed in.
 import { t } from "../i18n.js";
-import { get } from "../api.js";
+import { get, onSessionChange } from "../api.js";
 import { esc, posLabel } from "../ui.js";
 
 const TABS = ["structure", "people", "coverage"];
 const SLOTS = ["IN_CHARGE", "SECOND", "SUCCESSOR"];
 let cache = null;
 let query = "";
+onSessionChange(() => { cache = null; query = ""; });
 
 const who = (x) => x.employee_id
   ? `<a class="pchip" href="#/org/people/${x.employee_id}">${esc(x.name)}</a>`

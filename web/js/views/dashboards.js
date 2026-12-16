@@ -1,19 +1,20 @@
 // The five HQ dashboards. Data is already scoped to the viewer by the API.
 import { t } from "../i18n.js";
-import { get, post, del } from "../api.js";
+import { get, post, del, onSessionChange } from "../api.js";
 import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js";
 import { lineChart, stackedBars, heat, heatLegend } from "../charts.js";
 
 const TABS = ["distribution", "culture", "pipeline", "risk", "trend"];
 const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores" };
 let scopeEmployees = null;
+onSessionChange(() => { st.cycle = null; scopeEmployees = null; });
 
 const groupLabel = (by, g) => by === "department" ? t("department." + g.key) : by === "country" ? t("country." + g.key) : g.label;
 
 export async function renderDashboard(main, [tab], ctx) {
   if (!TABS.includes(tab)) { location.hash = "#/dash/distribution"; return; }
   const { meta } = ctx;
-  if (!st.cycle) st.cycle = meta.latest_cycle_id;
+  if (!st.cycle || !meta.cycles.some((c) => c.id === st.cycle)) st.cycle = meta.latest_cycle_id;
   const rated = meta.cycles.filter((c) => c.n > 0);
   const cycles = rated.length ? rated : meta.cycles.slice(0, 1);   // before any ratings: show the current cycle
   const cyc = cycles.find((c) => c.id === st.cycle);

@@ -227,12 +227,12 @@ def employee(con, user, q, body, args):
 def get_settings(con, user, q, body, args):
     s = settings.all_settings(con)
     return {"anonymous": {g: s["anon." + g] == "1" for g in settings.ANON_GROUPS},
-            "can_edit": user["role"] in settings.ADMIN_ROLES}
+            "can_edit": settings.is_admin(user)}
 
 
 @route("PUT", "/api/settings")
 def put_settings(con, user, q, body, args):
-    if user["role"] not in settings.ADMIN_ROLES:
+    if not settings.is_admin(user):
         raise HttpError(403, "forbidden")
     vals = {"anon." + g: v for g, v in (body.get("anonymous") or {}).items()}
     bad = settings.update(con, user["id"], vals)

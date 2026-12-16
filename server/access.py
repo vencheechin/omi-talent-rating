@@ -16,7 +16,7 @@ ALL_ACCESS = ("COO", "CEO")
 def load_user(con, user_id):
     return one(con, """
         SELECT u.id, u.role, u.preferred_lang, u.employee_id, e.full_name, e.manager_id,
-               e.department_id, e.outlet_id, e.position_code
+               e.department_id, e.outlet_id, e.position_code, e.job_title, u.is_admin
         FROM users u JOIN employees e ON e.id = u.employee_id WHERE u.id = ?""", (user_id,))
 
 

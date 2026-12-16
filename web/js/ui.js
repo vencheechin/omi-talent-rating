@@ -76,6 +76,9 @@ export function toast(msg, kind = "ok") {
   setTimeout(() => el.remove(), 3100);
 }
 
+// Label under a person's name: their job title (CEO, COO, CMO) if they have one, else their system role
+export const roleLabel = (u) => u.job_title ? t("title.short." + u.job_title) : t("role." + u.role);
+
 export function errMsg(e) {
   const code = e && e.body && e.body.error;
   if (e && e.status === 0) return t("err.network");

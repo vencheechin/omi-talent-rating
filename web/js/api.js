@@ -1,7 +1,12 @@
 // Thin JSON client. Token-based so the same API serves a future mobile app.
 let token = localStorage.getItem("omi.token");
 
+// Views keep page state in memory; it belongs to the signed-in person, so it is cleared when they change.
+const sessionHooks = [];
+export function onSessionChange(fn) { sessionHooks.push(fn); }
+
 export function setToken(tok) {
+  sessionHooks.forEach((f) => f());
   token = tok;
   if (tok) localStorage.setItem("omi.token", tok); else localStorage.removeItem("omi.token");
 }

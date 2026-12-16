@@ -1,14 +1,15 @@
 // Assessment Setup + questionnaire. All inputs are dropdowns except two 200-char text fields.
-import { t } from "../i18n.js?v=c9fd2cc70556";
-import { get, post } from "../api.js?v=c9fd2cc70556";
-import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js?v=c9fd2cc70556";
-import { scoreTiles, gateAndRisk, roleTile } from "./assessments.js?v=c9fd2cc70556";
+import { t } from "../i18n.js?v=9c8f8f932e26";
+import { get, post, onSessionChange } from "../api.js?v=9c8f8f932e26";
+import { esc, options, combobox, toast, errMsg, boxChip, nineBoxGrid, fmt, levelChip } from "../ui.js?v=9c8f8f932e26";
+import { scoreTiles, gateAndRisk, roleTile } from "./assessments.js?v=9c8f8f932e26";
 
 let state = null;
 let employees = null;
 let employeesFor = null;
 let previewData = null;
 let previewTimer = null;
+onSessionChange(() => { state = null; employees = null; employeesFor = null; previewData = null; });
 
 function currentPeriod() {
   const d = new Date();

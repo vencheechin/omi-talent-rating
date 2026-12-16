@@ -1,11 +1,12 @@
 // Personal Happiness Dashboard (Section 3.0 data). Separate from talent dashboards.
 import { t } from "../i18n.js";
-import { get } from "../api.js";
+import { get, onSessionChange } from "../api.js";
 import { esc, fmt, options, cycleLabel } from "../ui.js";
 import { lineChart, heat, heatLegend } from "../charts.js";
 
 const TABS = ["heatmap", "trend", "interest", "mastery"];
 const st = { cycle: null, by: "department", grain: "Q", f: { outlet_id: "", department_id: "", position_code: "", country_code: "" } };
+onSessionChange(() => { st.cycle = null; st.f = { outlet_id: "", department_id: "", position_code: "", country_code: "" }; });
 const LEVEL_TONE = { APPRENTICE: "n2", GROWTH_MINDSET: "n1", VALUE_CREATOR: "g2", MASTERY: "g3" };
 
 const groupLabel = (by, g) => by === "department" ? t("department." + g.key) : by === "country" ? t("country." + g.key)

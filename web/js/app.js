@@ -2,7 +2,7 @@
 import * as i18n from "./i18n.js";
 import { t } from "./i18n.js";
 import { get, post, put, setToken, hasToken } from "./api.js";
-import { esc, errMsg } from "./ui.js";
+import { esc, errMsg, roleLabel } from "./ui.js";
 import { renderLogin } from "./views/login.js";
 import { renderList, renderReport } from "./views/assessments.js";
 import { renderForm } from "./views/assess.js";
@@ -46,7 +46,7 @@ function shell(active) {
     me.can_view_dashboards ? ["#/dash/distribution", "nav.dashboards", "dash"] : null,
     ["#/happy/heatmap", "nav.happiness", "happy"],
     ["#/org/structure", "nav.org", "org"],
-    ["CEO", "COO"].includes(me.role) ? ["#/settings", "nav.settings", "settings"] : null,
+    me.is_admin ? ["#/settings", "nav.settings", "settings"] : null,
     ["#/employee/" + me.employee_id, "nav.profile", "profile"],
   ].filter(Boolean);
   root.innerHTML = `
@@ -55,7 +55,7 @@ function shell(active) {
       <nav class="mainnav">${nav.map(([h, k, id]) => `<a href="${h}" class="${active === id ? "on" : ""}">${esc(t(k))}</a>`).join("")}</nav>
       <div class="top-r">
         ${langSwitch()}
-        <div class="who"><b>${esc(me.full_name)}</b><small>${esc(t("role." + me.role))}</small></div>
+        <div class="who"><b>${esc(me.full_name)}</b><small>${esc(roleLabel(me))}</small></div>
         <button type="button" class="btn-ghost" id="logout">${esc(t("nav.logout"))}</button>
       </div>
     </header>
