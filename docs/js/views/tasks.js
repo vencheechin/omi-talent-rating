@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t, has } from "../i18n.js?v=e42f8a568fa7";
-import { get, put, post, onSessionChange } from "../api.js?v=e42f8a568fa7";
-import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=e42f8a568fa7";
-import { taskCard } from "./my.js?v=e42f8a568fa7";
+import { t, has } from "../i18n.js?v=cbf60979863d";
+import { get, put, post, onSessionChange } from "../api.js?v=cbf60979863d";
+import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=cbf60979863d";
+import { taskCard } from "./my.js?v=cbf60979863d";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
@@ -156,7 +156,7 @@ function question(q, meta) {
   const evErr = st.errors["ev." + q];
   const evOpen = evErr || ev.type || (ev.note || "").trim() || (st.evOpen || {})[q];
   return `<div class="qrow${st.errors["q." + q] ? " has-err" : ""}" id="row_${q}">
-    <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span>${has("qt." + q) ? `<b class="qt-title">${esc(t("qt." + q))}</b> ` : ""}${esc(t("q." + q))}</span>
+    <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span><span class="qtext">${has("qt." + q) ? `<b class="qt-title">${esc(t("qt." + q))}</b> ` : ""}${esc(t("q." + q))}${st.errors["q." + q] ? ` <small class="q-miss">${esc(t("v3.wiz.q_missing"))}</small>` : ""}</span></span>
     <div class="rate-btns" role="radiogroup" aria-labelledby="ql_${q}"><div class="rb-scale">${["1", "2", "3", "4", "5"].map(btn).join("")}</div>${btn("NO")}</div>
     <button type="button" class="ev-more${ev.type || (ev.note || "").trim() ? " has-ev" : ""}" data-more="${q}" aria-expanded="${evOpen ? "true" : "false"}"
       aria-controls="ev_${q}" title="${esc(t("v3.ev.title"))}">⋯</button>
@@ -281,6 +281,8 @@ function bind(main, ctx, cur) {
     delete st.errors["q." + q];
     const row = r.closest(".qrow");
     row.classList.remove("has-err");
+    const miss = row.querySelector(".q-miss");
+    if (miss) miss.remove();
     row.querySelectorAll(".rb").forEach((l) => l.classList.toggle("on", l.contains(r)));
     row.querySelector(".rmeaning").textContent = t("rating." + r.value).replace(/^[^—]*—\s*/, "");
     const prog = main.querySelector("#prog");

@@ -1,8 +1,8 @@
 // Employee Portal (V3.0 section 4): My Dashboard, My History, My Happiness (confidential).
-import { t } from "../i18n.js?v=e42f8a568fa7";
-import { get, put } from "../api.js?v=e42f8a568fa7";
-import { esc, fmt, boxChip, levelChip, levelOf, bandChip, compLabel, toast, errMsg, posLabel } from "../ui.js?v=e42f8a568fa7";
-import { growthPanel } from "./happiness.js?v=e42f8a568fa7";
+import { t } from "../i18n.js?v=cbf60979863d";
+import { get, put } from "../api.js?v=cbf60979863d";
+import { esc, fmt, boxChip, levelChip, levelOf, bandChip, compLabel, toast, errMsg, posLabel } from "../ui.js?v=cbf60979863d";
+import { growthPanel } from "./happiness.js?v=cbf60979863d";
 
 const cyc = (r) => `${r.year} ${t("period." + r.period)}`;
 

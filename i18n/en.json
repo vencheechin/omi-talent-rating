@@ -1175,5 +1175,6 @@
   "comp.group.ABILITY": "能力 / Ability",
   "comp.step1": "Step 1: select category",
   "comp.step2": "Step 2: select competency",
-  "comp.step2_first": "Select a category first"
+  "comp.step2_first": "Select a category first",
+  "v3.wiz.q_missing": "Not rated yet"
 }

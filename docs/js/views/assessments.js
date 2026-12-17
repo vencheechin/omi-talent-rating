@@ -1,8 +1,8 @@
 // Assessment list and single assessment report.
-import { t, has } from "../i18n.js?v=e42f8a568fa7";
-import { get, onSessionChange } from "../api.js?v=e42f8a568fa7";
-import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf, bandChip, fmtOr, compLabel } from "../ui.js?v=e42f8a568fa7";
-import { growthPanel } from "./happiness.js?v=e42f8a568fa7";
+import { t, has } from "../i18n.js?v=cbf60979863d";
+import { get, onSessionChange } from "../api.js?v=cbf60979863d";
+import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf, bandChip, fmtOr, compLabel } from "../ui.js?v=cbf60979863d";
+import { growthPanel } from "./happiness.js?v=cbf60979863d";
 
 let filterCycle = "";
 onSessionChange(() => { filterCycle = ""; });

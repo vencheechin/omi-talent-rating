@@ -756,3 +756,8 @@ td.insuff { font-size: .78rem; }
 @media (max-width: 600px) { .comp-pick { grid-template-columns: 1fr; } }
 .comp-grid { grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; }
 @media (max-width: 760px) { .comp-grid { grid-template-columns: 1fr; } }
+/* unanswered questions after Next: clearly marked until rated */
+.qrow.has-err { background: #fbece6; box-shadow: inset 4px 0 0 var(--terracotta); border-radius: 6px; padding-left: .7rem; padding-right: .4rem; }
+.qrow.has-err .rate-btns .rb span { border-style: dashed; }
+.q-miss { display: inline-block; margin-left: .4rem; padding: .05rem .45rem; border-radius: 999px; background: var(--terracotta);
+  color: white; font-size: .72rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }

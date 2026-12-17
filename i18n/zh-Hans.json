@@ -1175,5 +1175,6 @@
   "comp.group.ABILITY": "能力 / Ability",
   "comp.step1": "第一步：选择类别",
   "comp.step2": "第二步：选择能力项",
-  "comp.step2_first": "请先选择类别"
+  "comp.step2_first": "请先选择类别",
+  "v3.wiz.q_missing": "尚未评分"
 }
