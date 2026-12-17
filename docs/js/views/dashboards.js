@@ -1,8 +1,8 @@
 // The five HQ dashboards. Data is already scoped to the viewer by the API.
-import { t } from "../i18n.js?v=1b176b28bf26";
-import { get, post, del, onSessionChange } from "../api.js?v=1b176b28bf26";
-import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js?v=1b176b28bf26";
-import { lineChart, stackedBars, heat, heatLegend } from "../charts.js?v=1b176b28bf26";
+import { t } from "../i18n.js?v=94dee49bef94";
+import { get, post, del, onSessionChange } from "../api.js?v=94dee49bef94";
+import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js?v=94dee49bef94";
+import { lineChart, stackedBars, heat, heatLegend } from "../charts.js?v=94dee49bef94";
 
 const TABS = ["distribution", "culture", "pipeline", "risk", "trend"];
 const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores" };
@@ -187,7 +187,7 @@ function trend(el, d) {
   const x = d.series.map((s) => s.bucket);
   const scores = lineChart(["mindset", "passion", "ability"].map((k) => ({ key: k, label: t("talent." + k), values: d.series.map((s) => s[k]) })), x, { min: 2, max: 5 });
   const cult = lineChart(d.dimensions.map((k) => ({ key: k, label: t("dim." + k + (k === "NVC" ? ".short" : "")), values: d.series.map((s) => s.culture[k]) })), x,
-    { min: 2, max: 5, refLines: [3.2, 4.2] });
+    { min: 2, max: 5, refLines: [3, 4.2] });
   const mix = stackedBars(d.series.map((s) => ({ key: s.bucket, label: s.bucket, counts: s.boxes })), BOX_ORDER);
   const moves = d.series.slice(1);
   el.innerHTML = `

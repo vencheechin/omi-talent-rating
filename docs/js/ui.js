@@ -1,5 +1,5 @@
 // Small rendering helpers shared by all views.
-import { t } from "./i18n.js?v=1b176b28bf26";
+import { t } from "./i18n.js?v=94dee49bef94";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -20,7 +20,7 @@ export const fmtOr = (v, d = 1) => (v === null || v === undefined ? `<span class
 export function levelOf(v) {
   if (v === null || v === undefined) return null;
   const s = v;   // unrounded
-  return s >= 4.2 ? "HIGH" : s >= 3.2 ? "MEDIUM" : "LOW";
+  return s >= 4.2 ? "HIGH" : s >= 3 ? "MEDIUM" : "LOW";
 }
 
 export const BOX_GRID = [

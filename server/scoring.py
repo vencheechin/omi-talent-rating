@@ -34,7 +34,7 @@ TALENT_DIMENSIONS = {
 
 # ---------------------------------------------------------------- thresholds (DO NOT MODIFY)
 HIGH_MIN = 4.20     # High   4.20 - 5.00
-MEDIUM_MIN = 3.20   # Medium 3.20 - 4.19 ; Low below 3.20
+MEDIUM_MIN = 3.00   # Medium 3.00 - <4.20 ; Low below 3.00 (HQ 17 Dec 2026: was 3.20, aligned with the score bands)
 
 # ---------------------------------------------------------------- Core Talent rule (DO NOT MODIFY)
 CORE_MIN_MINDSET = 4.2

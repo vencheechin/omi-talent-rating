@@ -12,7 +12,7 @@ OTHER_GROUPS = ["MANAGER", "PEER", "DIRECT_REPORT"]
 GAP_THRESHOLD = 1.0
 # CONFIRM: "agreed" strength / development use the OMI High / Low thresholds
 STRENGTH_MIN = 4.20
-DEVELOPMENT_BELOW = 3.20
+DEVELOPMENT_BELOW = 3.00   # = scoring.MEDIUM_MIN
 # CONFIRM: alignment score bands (0-100)
 ALIGNMENT_HIGH = 85
 ALIGNMENT_MODERATE = 70

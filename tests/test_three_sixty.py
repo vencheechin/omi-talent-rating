@@ -23,7 +23,8 @@ class Compare(unittest.TestCase):
 
     def test_agreed(self):
         self.assertEqual(ts.finding(4.5, 4.4), "AGREED_STRENGTH")
-        self.assertEqual(ts.finding(3.0, 2.8), "AGREED_DEVELOPMENT")
+        self.assertEqual(ts.finding(2.9, 2.8), "AGREED_DEVELOPMENT")
+        self.assertIsNone(ts.finding(3.0, 2.8))          # 3.00 is Medium (HQ 17 Dec 2026)
         self.assertIsNone(ts.finding(4.0, 3.6))
 
     def test_missing_self(self):

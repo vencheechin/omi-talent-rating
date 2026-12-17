@@ -187,7 +187,7 @@ function trend(el, d) {
   const x = d.series.map((s) => s.bucket);
   const scores = lineChart(["mindset", "passion", "ability"].map((k) => ({ key: k, label: t("talent." + k), values: d.series.map((s) => s[k]) })), x, { min: 2, max: 5 });
   const cult = lineChart(d.dimensions.map((k) => ({ key: k, label: t("dim." + k + (k === "NVC" ? ".short" : "")), values: d.series.map((s) => s.culture[k]) })), x,
-    { min: 2, max: 5, refLines: [3.2, 4.2] });
+    { min: 2, max: 5, refLines: [3, 4.2] });
   const mix = stackedBars(d.series.map((s) => ({ key: s.bucket, label: s.bucket, counts: s.boxes })), BOX_ORDER);
   const moves = d.series.slice(1);
   el.innerHTML = `

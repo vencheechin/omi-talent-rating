@@ -3,7 +3,7 @@ import { esc, fmt, boxTone } from "./ui.js";
 import { t } from "./i18n.js";
 
 /** Multi-series line chart. series: [{key, label, values:[number|null]}], x: [label] */
-export function lineChart(series, x, { min = 1, max = 5, height = 220, refLines = [3.2, 4.2] } = {}) {
+export function lineChart(series, x, { min = 1, max = 5, height = 220, refLines = [3, 4.2] } = {}) {
   const W = 640, H = height, L = 34, R = 12, T = 12, B = 28;
   const iw = W - L - R, ih = H - T - B;
   const px = (i) => L + (x.length === 1 ? iw / 2 : (i * iw) / (x.length - 1));
@@ -54,8 +54,8 @@ export function stackedBars(groups, boxes, { onClickGroup } = {}) {
 
 /** Sequential colour for a 1–5 score (single hue, light → dark). */
 /** Traffic-light bands, same colours as the 1–5 rating buttons (red = low, green = high).
- *  Band edges follow the talent thresholds: Low < 3.20, High >= 4.20. */
-export const HEAT_BANDS = [[0, 2.5], [2.5, 3.2], [3.2, 3.7], [3.7, 4.2], [4.2, 5.01]];
+ *  Band edges follow the talent thresholds: Low < 3.00, High >= 4.20. */
+export const HEAT_BANDS = [[0, 2.5], [2.5, 3], [3, 3.6], [3.6, 4.2], [4.2, 5.01]];
 export function heatBand(v) {
   return HEAT_BANDS.findIndex(([lo, hi]) => v >= lo && v < hi) + 1 || 5;
 }

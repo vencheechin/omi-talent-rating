@@ -20,7 +20,7 @@ export const fmtOr = (v, d = 1) => (v === null || v === undefined ? `<span class
 export function levelOf(v) {
   if (v === null || v === undefined) return null;
   const s = v;   // unrounded
-  return s >= 4.2 ? "HIGH" : s >= 3.2 ? "MEDIUM" : "LOW";
+  return s >= 4.2 ? "HIGH" : s >= 3 ? "MEDIUM" : "LOW";
 }
 
 export const BOX_GRID = [

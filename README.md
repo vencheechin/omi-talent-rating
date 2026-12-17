@@ -161,7 +161,7 @@ Every employee profile has a **360° view** (`#/360/<id>`) comparing Self, Manag
 - **Alignment score** (0–100): 100 − 25 × the average absolute Self-vs-Others gap across all questions.
   Shown overall and per section.
 - **Blind-spot detection**: *Blind spot* (self 1.0+ higher than others), *Hidden strength* (others 1.0+ higher),
-  *Agreed strength* (both ≥ 4.20), *Agreed development area* (both < 3.20).
+  *Agreed strength* (both ≥ 4.20), *Agreed development area* (both < 3.00).
 - "Others" weights the Manager, Peer and Subordinate groups equally.
 - Peer and subordinate raters are anonymous to the person being reviewed. Managers in scope see names.
 
@@ -216,8 +216,8 @@ Shown on every assessment report (✓ / ✕), on the profile (warning under the 
 ## Rating guide
 Mindset, Passion and Ability each show HQ's High / Medium / Low criteria above their questions. The guide says
 5 = High, 3–4 = Medium, 1–2 = Low (`crit.*` keys in i18n). Leadership and Area Manager sections keep the generic 1–5 guide.
-**Confirm:** the scoring thresholds are unchanged (High ≥ 4.20, Medium 3.20–4.19, Low < 3.20), so someone rated
-all 3s averages 3.00 and is classified **Low**, although the guide describes a 3 as Medium.
+Thresholds: High ≥ 4.20, Medium 3.00 to below 4.20, Low below 3.00 (Medium lowered from 3.20 by HQ on 17 Dec 2026,
+so someone rated all 3s is Medium, as the guide describes).
 
 Fonts: English uses EB Garamond (loaded from the jsDelivr / Fontsource CDN), enlarged 112% so English letters
 match the visual size of Chinese characters. Chinese uses the system serif (Songti SC / Noto Serif SC).
@@ -234,7 +234,7 @@ items below. Each one is a single setting in `server/scoring.py` (marked `CONFIR
    A8 Talent Development < 4.0 or not observed (A9 in the earlier 21-question set; checked in calibration), or severe culture risk) is placed in **Potential Stock**.
 3. **Severe culture risk** = any Mindset item (M1–M12) rated 1.
 4. **Culture risk** (High Risk dashboard) = any Mindset item rated 2 or below, or any of the six culture
-   dimensions below 3.20.
+   dimensions below 3.00.
 5. **N/O** answers are left out of every average. If every source item is N/O, the score is blank.
 6. **Turnover risk and pipeline readiness** are not in the questionnaire. Managers set them on the
    High Risk and Talent Pipeline dashboards (tables `turnover_risk`, `talent_pipeline`).
@@ -245,7 +245,7 @@ items below. Each one is a single setting in `server/scoring.py` (marked `CONFIR
    "Insufficient Data" when nothing was rated. The 21-question set (2026.1) is archived (`qv.2026.1.*` wording,
    `questionnaire.ARCHIVE`); old assessments show the wording they were answered with.
    **Score bands** (display only): 1–1.9 Low, 2–2.9 Mid-Low, 3–3.9 Mid, 4–4.9 Mid-High, 5 High. The Nine Box keeps
-   the approved thresholds (High ≥ 4.20, Medium ≥ 3.20), so 3.00–3.19 shows "Mid" but sits in the Nine-Box Low row.
+   High ≥ 4.20; Medium starts at **3.00** (HQ, 17 Dec 2026, was 3.20) so it matches the bands.
    **Evidence** is optional on every question (HQ instruction, 17 Dec 2026); set `EVIDENCE_REQUIRED` in
    `server/questionnaire.py` to `("1", "5")` to require it again.
    **1.4 Communication Behaviours** (C1–C7, from "Communication Behaviours We Avoid at OMI") are answered by everyone

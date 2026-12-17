@@ -1,9 +1,9 @@
 // Admin Portal (V3.0 section 3). Each page calls /api/admin/*, where the server checks the capability
 // and the caller's scope again; these pages never decide access on their own.
-import { t } from "../i18n.js?v=1b176b28bf26";
-import { get, post, put, del, onSessionChange } from "../api.js?v=1b176b28bf26";
-import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js?v=1b176b28bf26";
-import { progressChip } from "./my.js?v=1b176b28bf26";
+import { t } from "../i18n.js?v=94dee49bef94";
+import { get, post, put, del, onSessionChange } from "../api.js?v=94dee49bef94";
+import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js?v=94dee49bef94";
+import { progressChip } from "./my.js?v=94dee49bef94";
 
 const F = {};                       // shared filters: cycle_id, outlet_id, department_id, country_code, position_code, reviewer_type
 let empQuery = { q: "", status: "ACTIVE" };
@@ -430,7 +430,7 @@ async function culture(main, _id, ctx) {
   const by = F.cby || "outlet";
   const d = await get("/api/admin/culture" + qs({ by, year: "", reviewer_type: "" }));
   const cell = (v) => v == null ? `<td class="num muted insuff">${esc(t("v3.insufficient_short"))}</td>`
-    : `<td class="num heat" data-band="${v < 2.5 ? 1 : v < 3.2 ? 2 : v < 3.7 ? 3 : v < 4.2 ? 4 : 5}">${fmt(v)}</td>`;
+    : `<td class="num heat" data-band="${v < 2.5 ? 1 : v < 3 ? 2 : v < 3.6 ? 3 : v < 4.2 ? 4 : 5}">${fmt(v)}</td>`;
   const rowsHtml = by === "trend"
     ? d.series.map((s) => `<tr><td class="nowrap">${esc(s.label)} <small class="muted">n=${s.n}</small></td>${d.dimensions.map((k) => cell(s.values[k])).join("")}</tr>`).join("")
     : d.groups.map((g) => `<tr><td>${by === "employee" ? `<a href="#/employee/${g.key}">${esc(g.label)}</a>` : esc(by === "department" ? t("department." + g.label) : by === "org" ? t("v3.cul.org") : g.label)}
@@ -514,7 +514,9 @@ async function scoring(main) {
         <li>${esc(t("level.HIGH"))}: ≥ ${d.thresholds.high_min.toFixed(2)}</li><li>${esc(t("level.MEDIUM"))}: ${d.thresholds.medium_min.toFixed(2)} – ${(d.thresholds.high_min - 0.01).toFixed(2)}</li>
         <li>${esc(t("level.LOW"))}: &lt; ${d.thresholds.medium_min.toFixed(2)}</li></ul>
         <h3>${esc(t("v3.sc.talent"))}</h3><ul class="plain">${Object.entries(d.talent).map(([k, v]) => `<li>${esc(t("talent." + k))} = ${esc(t("v3.sc.avg"))} (${v.join(", ")})</li>`).join("")}</ul>
-        <h3>${esc(t("v3.sc.core"))}</h3><p>${esc(t("v3.sc.core_rule", d.core_rule))}</p>
+        <h3>${esc(t("v3.sc.core"))}</h3><p>${esc(t("v3.sc.core_rule", Object.assign({}, d.core_rule, { fallback: t("box." + d.core_rule.fallback),
+          mindset: d.core_rule.mindset.toFixed(2), passion: d.core_rule.passion.toFixed(2), ability: d.core_rule.ability.toFixed(2),
+          dev_min: d.core_rule.dev_min.toFixed(2) })))}</p>
         <h3>${esc(t("v3.sc.no"))}</h3><p>${esc(t("v3.sc.no_rule"))}</p>
         <h3>${esc(t("v3.sc.evidence"))}</h3><p>${esc(t("v3.sc.evidence_rule"))}</p></section>
       <section class="card"><h2>${esc(t("v3.sc.ninebox"))}</h2><table class="tbl"><thead><tr><th>${esc(t("talent.mindset"))}</th><th>${esc(t("talent.ability"))}</th><th>${esc(t("report.nine_box"))}</th></tr></thead><tbody>

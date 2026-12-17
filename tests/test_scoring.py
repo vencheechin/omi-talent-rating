@@ -25,7 +25,8 @@ class Thresholds(unittest.TestCase):
         self.assertEqual(scoring.level(4.2), "HIGH")
         self.assertEqual(scoring.level(4.19), "MEDIUM")
         self.assertEqual(scoring.level(3.2), "MEDIUM")
-        self.assertEqual(scoring.level(3.19), "LOW")
+        self.assertEqual(scoring.level(3.0), "MEDIUM")          # HQ 17 Dec 2026: Medium from 3.00
+        self.assertEqual(scoring.level(2.99), "LOW")
         self.assertIsNone(scoring.level(None))
 
 
@@ -95,12 +96,14 @@ class NineBox(unittest.TestCase):
 
     def test_grid(self):
         self.assertEqual(self.box(make(4, 4, 4)), "RELIABLE_MEMBER")
-        self.assertEqual(self.box(make(5, 5, 3)), "SEEDLING")
+        self.assertEqual(self.box(make(5, 5, 2)), "SEEDLING")
+        self.assertEqual(self.box(make(5, 5, 3)), "POTENTIAL_STOCK")   # 3.00 is Medium since 17 Dec 2026
         self.assertEqual(self.box(make(5, 5, 4)), "POTENTIAL_STOCK")
         self.assertEqual(self.box(make(4, 4, 5)), "MAIN_FORCE")
         self.assertEqual(self.box(make(4, 4, 2)), "LEARNER")
         self.assertEqual(self.box(make(2, 4, 5)), "HIGH_RISK_TALENT")
-        self.assertEqual(self.box(make(3, 3, 4)), "CLOCK_IN_GROUP")
+        self.assertEqual(self.box(make(2, 3, 4)), "CLOCK_IN_GROUP")
+        self.assertEqual(self.box(make(3, 3, 4)), "RELIABLE_MEMBER")
         self.assertEqual(self.box(make(2, 2, 2)), "MISMATCH_TALENT")
 
     def test_boundary_4_2(self):

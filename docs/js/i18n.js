@@ -1,6 +1,6 @@
 // Translation layer: every visible string goes through t(key). Dictionaries are served
 // by /api/i18n/<lang> (from the translations table, sourced from i18n/*.json).
-import { api } from "./api.js?v=1b176b28bf26";
+import { api } from "./api.js?v=94dee49bef94";
 
 export const LANGS = ["en", "zh-Hans"];
 const dicts = {};

@@ -1,7 +1,7 @@
 // 360° view: Self vs Manager vs Peers vs Subordinates for one employee in one cycle.
-import { t } from "../i18n.js?v=1b176b28bf26";
-import { get } from "../api.js?v=1b176b28bf26";
-import { esc, fmt, boxChip, options, cycleLabel } from "../ui.js?v=1b176b28bf26";
+import { t } from "../i18n.js?v=94dee49bef94";
+import { get } from "../api.js?v=94dee49bef94";
+import { esc, fmt, boxChip, options, cycleLabel } from "../ui.js?v=94dee49bef94";
 
 const GROUPS = ["SELF", "MANAGER", "PEER", "DIRECT_REPORT"];
 const cycleChoice = {};   // employee id -> chosen cycle
@@ -29,7 +29,7 @@ function dotRow(label, item) {
   const link = self != null && item.others != null
     ? `<i class="dot-link" style="left:${x(Math.min(self, item.others))}%;width:${Math.abs(x(self) - x(item.others))}%"></i>` : "";
   return `<div class="dp-row"><span class="dp-l">${esc(label)}</span>
-    <span class="dp-track"><i class="dp-band" style="left:${x(3.2)}%;width:${x(4.2) - x(3.2)}%"></i>${link}${others}${marks}</span>
+    <span class="dp-track"><i class="dp-band" style="left:${x(3)}%;width:${x(4.2) - x(3)}%"></i>${link}${others}${marks}</span>
     <span class="dp-f">${findingChip(item.finding)}</span></div>`;
 }
 

@@ -81,7 +81,7 @@ export function cultureBars(culture) {
     const w = v == null ? 0 : (v / 5) * 100;
     return `<li><span class="bars-l">${esc(t("dim." + d))}</span>
       <span class="bars-t"><span class="bars-f lvl-bg-${(levelOf(v) || "none").toLowerCase()}" style="width:${w}%"></span>
-      <i class="tick" style="left:${(3.2 / 5) * 100}%"></i><i class="tick" style="left:${(4.2 / 5) * 100}%"></i></span>
+      <i class="tick" style="left:${(3 / 5) * 100}%"></i><i class="tick" style="left:${(4.2 / 5) * 100}%"></i></span>
       <span class="bars-v">${fmtOr(v)}</span></li>`;
   }).join("")}</ul>`;
 }

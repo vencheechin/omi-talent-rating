@@ -1,20 +1,20 @@
 // App shell: router, top bar, language switcher, session.
-import * as i18n from "./i18n.js?v=1b176b28bf26";
-import { t } from "./i18n.js?v=1b176b28bf26";
-import { get, post, put, setToken, hasToken } from "./api.js?v=1b176b28bf26";
-import { esc, errMsg } from "./ui.js?v=1b176b28bf26";
-import { renderLogin } from "./views/login.js?v=1b176b28bf26";
-import { renderList, renderReport } from "./views/assessments.js?v=1b176b28bf26";
-import { renderDashboard } from "./views/dashboards.js?v=1b176b28bf26";
-import { renderProfile } from "./views/profile.js?v=1b176b28bf26";
-import { renderThreeSixty } from "./views/threesixty.js?v=1b176b28bf26";
-import { renderHappiness } from "./views/happiness.js?v=1b176b28bf26";
-import { renderOrg } from "./views/org.js?v=1b176b28bf26";
-import { renderSettings } from "./views/settings.js?v=1b176b28bf26";
-import { renderMyDashboard, renderHistory, renderMyHappiness } from "./views/my.js?v=1b176b28bf26";
-import { renderTasks, renderWizard } from "./views/tasks.js?v=1b176b28bf26";
-import { renderTeam } from "./views/team.js?v=1b176b28bf26";
-import { renderAdmin } from "./views/admin.js?v=1b176b28bf26";
+import * as i18n from "./i18n.js?v=94dee49bef94";
+import { t } from "./i18n.js?v=94dee49bef94";
+import { get, post, put, setToken, hasToken } from "./api.js?v=94dee49bef94";
+import { esc, errMsg } from "./ui.js?v=94dee49bef94";
+import { renderLogin } from "./views/login.js?v=94dee49bef94";
+import { renderList, renderReport } from "./views/assessments.js?v=94dee49bef94";
+import { renderDashboard } from "./views/dashboards.js?v=94dee49bef94";
+import { renderProfile } from "./views/profile.js?v=94dee49bef94";
+import { renderThreeSixty } from "./views/threesixty.js?v=94dee49bef94";
+import { renderHappiness } from "./views/happiness.js?v=94dee49bef94";
+import { renderOrg } from "./views/org.js?v=94dee49bef94";
+import { renderSettings } from "./views/settings.js?v=94dee49bef94";
+import { renderMyDashboard, renderHistory, renderMyHappiness } from "./views/my.js?v=94dee49bef94";
+import { renderTasks, renderWizard } from "./views/tasks.js?v=94dee49bef94";
+import { renderTeam } from "./views/team.js?v=94dee49bef94";
+import { renderAdmin } from "./views/admin.js?v=94dee49bef94";
 
 const ctx = { me: null, meta: null };
 const root = document.getElementById("app");
