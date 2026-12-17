@@ -12,6 +12,7 @@ import audit
 import orgchart
 import perms
 import questionnaire as qn
+import scoring
 import three_sixty
 from db import now, one, rows
 from router import HttpError, int_arg, need, route
@@ -420,7 +421,7 @@ def calibration_case(con, cycle_id, eid, viewer_employee_id):
     import settings
     anon = settings.anonymous_groups(con)
     originals = rows(con, """SELECT a.id, a.reviewer_type, a.reviewer_employee_id, r.full_name AS reviewer_name,
-                             a.submitted_at, a.questionnaire_version, a.superseded_by, t.mindset, t.passion, t.ability,
+                             a.submitted_at, a.questionnaire_version, a.superseded_by, t.mindset, t.passion, t.ability, t.a8,
                              n.box_code, rs.score AS role_score, rs.role_set
                              FROM assessments a JOIN employees r ON r.id = a.reviewer_employee_id
                              LEFT JOIN talent_scores t ON t.assessment_id = a.id
@@ -430,7 +431,7 @@ def calibration_case(con, cycle_id, eid, viewer_employee_id):
                              ORDER BY a.id""", (eid, cycle_id))
     ids = [o["id"] for o in originals]
     evidence = rows(con, """SELECT x.assessment_id, x.question_code, x.rating_code, x.evidence_type, x.evidence_note
-                            FROM responses x WHERE x.evidence_type IS NOT NULL AND x.assessment_id IN (%s)
+                            FROM responses x WHERE (x.evidence_type IS NOT NULL OR x.evidence_note IS NOT NULL) AND x.assessment_id IN (%s)
                             ORDER BY x.assessment_id, x.question_code""" % (",".join("?" * len(ids)) or "NULL"), ids)
     for o in originals:   # calibration panels see reviewer names except anonymous groups
         if o["reviewer_type"] in anon:
@@ -447,7 +448,9 @@ def calibration_case(con, cycle_id, eid, viewer_employee_id):
             "pairwise": rep.get("pairwise"),
             "system_box": sb and sb["box_code"], "proposed_box": proposed_box(con, cycle_id, eid),
             "final_box": final_box(con, cycle_id, eid), "decisions": hist,
-            "confidence": confidence(con, cycle_id, eid)}
+            "confidence": confidence(con, cycle_id, eid),
+            # Core Talent rule item (A9 in the 21-question set, A8 in V3.0): checked here by the panel
+            "core_dev_item": {"code": scoring.CORE_DEV_ITEM, "min": scoring.CORE_MIN_DEV_ITEM}}
 
 
 # ================================================================ confidence (V3.0 6.3) — PROVISIONAL

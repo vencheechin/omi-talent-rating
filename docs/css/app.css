@@ -690,3 +690,41 @@ td.insuff { font-size: .78rem; }
   .wsteps li { min-width: 5.5rem; }
   .who { display: none; }
 }
+.risk-line { color: var(--terracotta); font-weight: 600; margin: .4rem 0; }
+.sec-note { margin: -.2rem 0 .6rem; }
+
+/* 3.0 Part 1: buttons instead of dropdowns */
+.wrow:has(.wfields) { grid-template-columns: minmax(10rem, 13rem) 1fr; align-items: start; }
+.wfields { display: grid; gap: .55rem; }
+.gfield { display: grid; grid-template-columns: minmax(8rem, 11rem) 1fr; gap: .2rem .8rem; align-items: center; }
+.gfield > span { font-size: .85rem; color: var(--muted); }
+.gfield .rmeaning { grid-column: 2; min-height: 0; }
+.gbtns { max-width: none; width: 100%; }
+.gb-text .rb span { height: auto; min-height: 40px; padding: .3rem .35rem; font-size: .8rem; line-height: 1.15; text-align: center; font-weight: 600; }
+.gb-3 .rb-scale { max-width: 24rem; }
+.rb-p { --rc: var(--navy); }
+.gbtns[aria-invalid="true"] .rb span { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .wrow:has(.wfields) { grid-template-columns: 1fr; }
+  .gfield { grid-template-columns: 1fr; }
+  .gfield .rmeaning { grid-column: 1; }
+}
+/* evidence is optional on every question: keep it light */
+.evidence { background: none; padding: 0; margin-top: 0; grid-template-columns: auto minmax(9rem, 14rem) 1fr; }
+.evidence b { font-weight: 400; color: var(--muted); font-size: .8rem; }
+.evidence .input { padding: .25rem .5rem; font-size: .85rem; min-height: 0; height: 2rem; }
+.qrow .rmeaning:empty { display: none; }
+/* the first button in a row is styled by ".rb-scale .rb:first-child span": match its weight so selected / text sizes apply */
+.rb-scale .rb.on span { background: var(--rc); color: var(--white); box-shadow: 0 2px 0 color-mix(in srgb, var(--rc) 60%, #000); }
+.gb-text .rb-scale .rb span { height: auto; min-height: 40px; padding: .3rem .35rem; font-size: .8rem; line-height: 1.15; }
+/* V3.0 score bands (display) */
+.band { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 4px; font-weight: 600; }
+.band-high { background: var(--navy); color: var(--white); }
+.band-mid_high { background: var(--steel); color: var(--white); }
+.band-mid { background: var(--olive); color: var(--white); }
+.band-mid_low { background: var(--ochre); color: var(--white); }
+.band-low { background: var(--terracotta); color: var(--white); }
+.insuff { font-size: .85rem; color: var(--muted); font-style: italic; }
+.qt-title { color: var(--navy); }
+.dim-h { margin: 1rem 0 .2rem; color: var(--ochre); font-size: .95rem; }
+.dim-h small { color: var(--muted); font-weight: 400; }

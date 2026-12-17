@@ -1,9 +1,9 @@
 // Admin Portal (V3.0 section 3). Each page calls /api/admin/*, where the server checks the capability
 // and the caller's scope again; these pages never decide access on their own.
-import { t } from "../i18n.js?v=176f461dd3fd";
-import { get, post, put, del, onSessionChange } from "../api.js?v=176f461dd3fd";
-import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js?v=176f461dd3fd";
-import { progressChip } from "./my.js?v=176f461dd3fd";
+import { t } from "../i18n.js?v=1b176b28bf26";
+import { get, post, put, del, onSessionChange } from "../api.js?v=1b176b28bf26";
+import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js?v=1b176b28bf26";
+import { progressChip } from "./my.js?v=1b176b28bf26";
 
 const F = {};                       // shared filters: cycle_id, outlet_id, department_id, country_code, position_code, reviewer_type
 let empQuery = { q: "", status: "ACTIVE" };
@@ -84,7 +84,7 @@ async function overview(main, _id, ctx) {
     <div class="grid2">
       <section class="card"><h2>${esc(t("v3.ov.averages"))} <small class="muted">${esc(t("v3.ov.n_results", { n: d.results }))}</small></h2>
         <div class="tiles">${["mindset", "passion", "ability"].map((k) => `<div class="tile"><span class="tile-k">${esc(t("talent." + k))}</span>
-          <span class="tile-v">${fmt(d.averages[k])}</span>${levelChip(levelOf(d.averages[k]))}</div>`).join("")}</div>
+          <span class="tile-v">${fmt(d.averages[k])}</span>${bandChip(d.averages[k])}</div>`).join("")}</div>
         <h3>${esc(t("v3.ov.culture"))}: ${fmt(cAvg)}</h3>
         <ul class="bars">${culture.map(([k, v]) => `<li><span class="bars-l">${esc(t("dim." + k))}</span><span class="bars-t">
           <span class="bars-f lvl-bg-${(levelOf(v) || "none").toLowerCase()}" style="width:${(v / 5) * 100}%"></span></span><span class="bars-v">${fmt(v)}</span></li>`).join("")}</ul>
@@ -357,11 +357,13 @@ async function calibrate(main, eid, ctx) {
       <div class="kpi"><span>${esc(t("v3.conf.title"))}</span><b>${conf.level ? esc(t("v3.conf." + conf.level)) : "–"}</b><small>${esc(t("v3.conf.provisional"))}</small></div></div>
     <div class="grid2">
       <section class="card"><h2>${esc(t("v3.cal.originals"))}</h2><p class="muted small">${esc(t("v3.cal.originals_note"))}</p>
+        <p class="small">${esc(t("v3.cal.dev_item_note", { code: d.core_dev_item.code, min: d.core_dev_item.min.toFixed(1) }))}</p>
         <table class="tbl"><thead><tr><th>${esc(t("common.reviewer_type"))}</th><th>${esc(t("v3.cyc.reviewer"))}</th><th class="num">M</th><th class="num">P</th>
-          <th class="num">A</th><th class="num">2.0</th><th>${esc(t("report.nine_box"))}</th></tr></thead><tbody>
+          <th class="num">A</th><th class="num" title="${esc(t("v3.cal.dev_item_note", { code: d.core_dev_item.code, min: d.core_dev_item.min.toFixed(1) }))}">${esc(d.core_dev_item.code)}</th><th class="num">2.0</th><th>${esc(t("report.nine_box"))}</th></tr></thead><tbody>
           ${d.originals.map((o) => `<tr${o.superseded_by ? ' class="superseded"' : ""}><td>${esc(t("reviewer." + o.reviewer_type))}</td>
             <td>${esc(o.reviewer_name || t("v3.hist.anon", { group: t("reviewer." + o.reviewer_type) }))}${o.superseded_by ? `<span class="sub">${esc(t("v3.hist.replaced"))}</span>` : ""}</td>
-            <td class="num">${fmt(o.mindset)}</td><td class="num">${fmt(o.passion)}</td><td class="num">${fmt(o.ability)}</td><td class="num">${fmt(o.role_score)}</td>
+            <td class="num">${fmt(o.mindset)}</td><td class="num">${fmt(o.passion)}</td><td class="num">${fmt(o.ability)}</td>
+            <td class="num${o.a8 != null && o.a8 < d.core_dev_item.min ? " below" : ""}">${o.a8 == null ? "–" : o.a8 + (o.a8 >= d.core_dev_item.min ? " ✓" : " ✕")}</td><td class="num">${fmt(o.role_score)}</td>
             <td>${boxChip(o.box_code)} <a href="#/assessment/${o.id}">↗</a></td></tr>`).join("")}</tbody></table>
         <h3>${esc(t("v3.cal.disagreement"))}</h3>
         ${(d.talent || []).length ? `<table class="tbl"><thead><tr><th></th>${["SELF", "MANAGER", "PEER", "DIRECT_REPORT"].map((g) =>
@@ -369,7 +371,7 @@ async function calibrate(main, eid, ctx) {
           ${d.talent.map((x) => `<tr><td>${esc(t("talent." + x.code))}</td>${["SELF", "MANAGER", "PEER", "DIRECT_REPORT"].map((g) =>
             `<td class="num">${fmt(((x.groups || {})[g] || {}).avg)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="muted">${esc(t("common.none"))}</p>`}
         <h3>${esc(t("v3.cal.evidence"))}</h3>
-        ${d.evidence.length ? `<ul class="ev-list">${d.evidence.map((x) => `<li><b>${esc(x.question_code)} = ${esc(x.rating_code)}</b> · ${esc(t("v3.ev." + x.evidence_type))}: ${esc(x.evidence_note || "")}</li>`).join("")}</ul>`
+        ${d.evidence.length ? `<ul class="ev-list">${d.evidence.map((x) => `<li><b>${esc(x.question_code)} = ${esc(x.rating_code)}</b> ${x.evidence_type ? " · " + esc(t("v3.ev." + x.evidence_type)) : ""}: ${esc(x.evidence_note || "")}</li>`).join("")}</ul>`
           : `<p class="muted">${esc(t("v3.cal.no_evidence"))}</p>`}
         <h3>${esc(t("v3.conf.title"))} <small class="muted">${esc(t("v3.conf.provisional"))}</small></h3>
         <ul class="plain">${Object.entries(conf.factors || {}).map(([k, v]) => `<li>${esc(t("v3.conf.f." + k))}: <b>${v == null ? "–" : Math.round(v * 100) + "%"}</b></li>`).join("")}</ul>

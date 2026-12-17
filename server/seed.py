@@ -101,13 +101,16 @@ def run(con, rng_seed=7, demo_staff=True):
         return eid, uid
 
     # Fictional demo outlet teams (the org chart lists HQ functions only). OICs report to the COO
-    # (Retail Ops: PIC Management). (Albus, Supervisor at OMI 380, is a real person from org_chart.json.)
-    # V3.0 test accounts (fictional): an HR administrator at HQ and an Area Manager for AU03 + AU04
+    # (Retail Ops: PIC Management). Albus (real person, org_chart.json) is Area Manager in charge of
+    # OMI Chadstone (AU03), so the AU03 OIC reports to Albus. Albus gets no generated ratings.
+    # V3.0 test accounts (fictional): an HR administrator at HQ and an Area Manager for AU04
     emp("HQ", "PAYROLL_ADMIN", "HQ_STAFF", keys["DEMI"], "EMPLOYEE", full_name="HR Admin (Demo)", level="HQ_ADMIN")
-    area_mgr, _ = emp("AU03", "RETAIL_OPS", "AREA_MANAGER", ray, "MANAGER", "core", full_name="Area Manager (Demo)")
+    area_mgr, _ = emp("AU04", "RETAIL_OPS", "AREA_MANAGER", ray, "MANAGER", "core", full_name="Area Manager (Demo)")
+    albus_id = keys.get("ALBUS")
     for o in ("AU01", "AU02", "AU03", "AU04"):
         named = o == "AU01"
-        oic, _ = emp(o, "RETAIL_OPS", "OIC", area_mgr if o in ("AU03", "AU04") else ray, "MANAGER",
+        boss = albus_id if o == "AU03" and albus_id else area_mgr if o == "AU04" else ray
+        oic, _ = emp(o, "RETAIL_OPS", "OIC", boss, "MANAGER",
                      rng.choice([None, "core"]))
         sup, _ = emp(o, "RETAIL_OPS", "SUPERVISOR", oic, "MANAGER" if named else "EMPLOYEE",
                      full_name=None)
@@ -145,7 +148,8 @@ def run(con, rng_seed=7, demo_staff=True):
         codes = qn.questions_for(e["position_code"], e["job_title"])
         out = {}
         for q in codes:
-            sec = q[0] if q[0] in "MPA" and q[1].isdigit() else "AM" if q.startswith("AM") else "L"
+            sec = "M" if q[0] == "C" and q[1].isdigit() else \
+                q[0] if q[0] in "MPA" and q[1].isdigit() else "AM" if q.startswith("AM") else "L"
             lens = t["self"][sec] if kind == "SELF" else t["sub"] if kind == "DIRECT_REPORT" else rater
             out[q] = rating(mu[sec] + lens + t["items"].get((kind, q), 0))
         return out

@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t } from "../i18n.js?v=176f461dd3fd";
-import { get, put, post, onSessionChange } from "../api.js?v=176f461dd3fd";
-import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=176f461dd3fd";
-import { taskCard } from "./my.js?v=176f461dd3fd";
+import { t, has } from "../i18n.js?v=1b176b28bf26";
+import { get, put, post, onSessionChange } from "../api.js?v=1b176b28bf26";
+import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=1b176b28bf26";
+import { taskCard } from "./my.js?v=1b176b28bf26";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
@@ -107,8 +107,12 @@ function body(cur, ctx) {
       ${st.help ? scaleGuide() : ""}
       ${secs.map((s, i) => `<fieldset class="sec sec-${s.code.toLowerCase()}">
         <legend class="sec-title">${cur === "l1" ? `1.${i + 1}` : "2.1"} ${esc(t("section." + s.code))}</legend>
+        ${s.code === "COMMUNICATION" ? `<p class="muted sec-note">${esc(t("section.COMMUNICATION.note"))}</p>` : ""}
         ${cur === "l2" ? `<p class="cond">${esc(t("form.shown_role", { role: t("roleset." + task.role_set) }))}</p>` : ""}
-        ${s.questions.map((q) => question(q, meta)).join("")}</fieldset>`).join("")}</section>`;
+        ${s.questions.map((q) => {
+          const dim = (meta.culture_items || []).find((d) => d.items[0] === q);
+          return (dim ? `<h4 class="dim-h">${esc(t("dim." + dim.code))} <small>${dim.items.join(", ")}</small></h4>` : "") + question(q, meta);
+        }).join("")}</fieldset>`).join("")}</section>`;
   }
   if (cur === "l3") return growthStep(meta);
   // review
@@ -138,30 +142,37 @@ function question(q, meta) {
   const a = st.answers[q];
   const btn = (c) => `<label class="rb rb-${c}${a === c ? " on" : ""}" title="${esc(t("rating." + c))}">
       <input type="radio" name="q_${q}" value="${c}" data-q="${q}"${a === c ? " checked" : ""}><span>${c === "NO" ? "N/O" : c}</span></label>`;
-  const needEv = meta.evidence_required.includes(a);
   const ev = st.evidence[q] || {};
   const evErr = st.errors["ev." + q];
   return `<div class="qrow${st.errors["q." + q] ? " has-err" : ""}" id="row_${q}">
-    <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span>${esc(t("q." + q))}</span>
+    <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span>${has("qt." + q) ? `<b class="qt-title">${esc(t("qt." + q))}</b> ` : ""}${esc(t("q." + q))}</span>
     <div class="rate-btns" role="radiogroup" aria-labelledby="ql_${q}"><div class="rb-scale">${["1", "2", "3", "4", "5"].map(btn).join("")}</div>${btn("NO")}</div>
     <small class="rmeaning" id="rm_${q}">${a ? esc(t("rating." + a).replace(/^[^—]*—\s*/, "")) : ""}</small>
-    ${needEv ? `<div class="evidence${evErr ? " has-err" : ""}"><b>${esc(t("v3.ev.title"))}</b>
+    <div class="evidence${evErr ? " has-err" : ""}"><b>${esc(t("v3.ev.title"))}</b>
       <select class="input" data-ev="${q}" data-k="type"${evErr ? ' aria-invalid="true"' : ""}>${options(meta.evidence_types, ev.type, (c) => t("v3.ev." + c))}</select>
       <input class="input" data-ev="${q}" data-k="note" maxlength="${meta.evidence_max}" value="${esc(ev.note || "")}" placeholder="${esc(t("v3.ev.note"))}">
-    </div>` : ""}</div>`;
+    </div></div>`;
 }
 
 function growthStep(meta) {
   const G = meta.growth, g = st.growth;
   const err = (k) => st.errors["g." + k] ? ' aria-invalid="true"' : "";
   const sel = (key, list, val, label) => `<select class="input" data-g="${key}"${err(key)}>${options(list, val, label)}</select>`;
+  // 3.0 Part 1 answers are buttons (like the 1–5 rating buttons), not dropdowns
+  const btns = (key, list, val, label, colour, cls) => `<div class="rate-btns gbtns${cls ? " " + cls : ""}" role="radiogroup"${err(key)}>
+    <div class="rb-scale">${list.map((c, i) => `<label class="rb ${colour(c, i)}${val === c ? " on" : ""}" title="${esc(label(c))}">
+      <input type="radio" name="g_${key}" value="${c}" data-gb="${key}"${val === c ? " checked" : ""}><span>${esc(label(c))}</span></label>`).join("")}</div></div>`;
+  const rbN = (_c, i) => "rb-" + (i + 1);
   const wealthRows = G.wealth.map((w) => {
     const row = g.wealth[w] || {};
     const ex = G.wealth_examples[w].map((x) => t("wex." + x)).join(" · ");
     return `<div class="wrow"><div class="wname"><b>${esc(t("wealth." + w))}</b><small>${esc(t("h.examples"))} ${esc(ex)}</small></div>
-      <label class="field"><span>${esc(t("h.satisfaction"))}</span>${sel(w + ".satisfaction", G.satisfaction, row.satisfaction, (c) => t("sat." + c))}</label>
-      <label class="field"><span>${esc(t("h.progress"))}</span>${sel(w + ".progress", G.progress, row.progress, (c) => t("prog." + c))}</label>
-      <label class="field"><span>${esc(t("h.priority"))}</span>${sel(w + ".priority", G.priority, row.priority, (c) => t("prio." + c))}</label></div>`;
+      <div class="wfields">
+        <div class="gfield"><span>${esc(t("h.satisfaction"))}</span>${btns(w + ".satisfaction", G.satisfaction, row.satisfaction, (c) => c, rbN)}
+          <small class="rmeaning">${row.satisfaction ? esc(t("sat." + row.satisfaction).replace(/^\d\s*=\s*/, "")) : ""}</small></div>
+        <div class="gfield"><span>${esc(t("h.progress"))}</span>${btns(w + ".progress", G.progress, row.progress, (c) => t("prog." + c), rbN, "gb-text")}</div>
+        <div class="gfield"><span>${esc(t("h.priority"))}</span>${btns(w + ".priority", G.priority, row.priority, (c) => t("prio." + c), () => "rb-p", "gb-text gb-3")}</div>
+      </div></div>`;
   }).join("");
   const field = (key, label, list, lab) => `<label class="field${st.errors["g." + key] ? " has-err" : ""}"><span>${esc(label)}</span>${sel(key, list, g[key], lab)}</label>`;
   return `<section class="card growth-card">
@@ -187,10 +198,6 @@ function check(cur, meta) {
   const secs = cur === "l1" ? sectionsFor("1.0") : cur === "l2" ? sectionsFor("2.0") : cur === "review" ? st.task.sections : [];
   for (const s of secs) for (const q of s.questions) {
     if (!st.answers[q]) e["q." + q] = "required";
-    else if (meta.evidence_required.includes(st.answers[q])) {
-      const ev = st.evidence[q] || {};
-      if (!ev.type || !(ev.note || "").trim()) e["ev." + q] = "required";
-    }
   }
   if ((cur === "l3" || cur === "review") && st.task.growth) {
     const g = st.growth;
@@ -204,7 +211,8 @@ function check(cur, meta) {
 function payload() {
   const codes = new Set(st.task.sections.flatMap((s) => s.questions));
   const answers = Object.fromEntries(Object.entries(st.answers).filter(([q]) => codes.has(q)));
-  const evidence = Object.fromEntries(Object.entries(st.evidence).filter(([q]) => ["1", "5"].includes(answers[q])));
+  const evidence = Object.fromEntries(Object.entries(st.evidence)
+    .filter(([q, v]) => answers[q] && v && (v.type || (v.note || "").trim())));
   const p = { answers, evidence, biggest_strength: st.biggest_strength, biggest_development: st.biggest_development,
     outstanding_example: st.outstanding_example, development_example: st.development_example };
   if (st.task.growth) p.growth = st.growth;
@@ -254,13 +262,10 @@ function bind(main, ctx, cur) {
   };
   const help = main.querySelector("#help");
   if (help) help.onclick = () => { st.help = !st.help; draw(main, ctx); };
-  f.querySelectorAll(".rate-btns input[type=radio]").forEach((r) => r.addEventListener("change", () => {
+  f.querySelectorAll(".rate-btns input[data-q]").forEach((r) => r.addEventListener("change", () => {
     const q = r.dataset.q;
-    const before = st.answers[q];
     st.answers[q] = r.value;
     delete st.errors["q." + q];
-    const needNow = meta.evidence_required.includes(r.value), needBefore = meta.evidence_required.includes(before);
-    if (needNow !== needBefore) { const y = window.scrollY; draw(main, ctx); window.scrollTo(0, y); return; }
     const row = r.closest(".qrow");
     row.classList.remove("has-err");
     row.querySelectorAll(".rb").forEach((l) => l.classList.toggle("on", l.contains(r)));
@@ -276,6 +281,16 @@ function bind(main, ctx, cur) {
     const q = el.dataset.ev;
     st.evidence[q] = Object.assign({}, st.evidence[q], { [el.dataset.k]: el.value.slice(0, meta.evidence_max) });
     delete st.errors["ev." + q];
+  }));
+  f.querySelectorAll("input[data-gb]").forEach((el) => el.addEventListener("change", () => {
+    const [a, b] = el.dataset.gb.split(".");
+    st.growth.wealth[a] = Object.assign({}, st.growth.wealth[a], { [b]: el.value });
+    delete st.errors["g." + el.dataset.gb];
+    const grp = el.closest(".gbtns");
+    grp.removeAttribute("aria-invalid");
+    grp.querySelectorAll(".rb").forEach((l) => l.classList.toggle("on", l.contains(el)));
+    const m = el.closest(".gfield").querySelector(".rmeaning");
+    if (m) m.textContent = t("sat." + el.value).replace(/^\d\s*=\s*/, "");
   }));
   f.querySelectorAll("select[data-g]").forEach((el) => el.addEventListener("change", () => {
     const [a, b] = el.dataset.g.split(".");

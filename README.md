@@ -183,7 +183,7 @@ Its settings are in `server/three_sixty.py` (marked `CONFIRM`).
 ## Three separate layers (amendment, 16 Dec 2026)
 | Layer | Who | Determines |
 |---|---|---|
-| **1.0 Universal Assessment** | everyone, same 21 questions (M1–M6, P1–P6, A1–A9) | Mindset, Passion, Ability, Nine Box |
+| **1.0 Universal Assessment** | everyone, same 26 questions (M1–M12, P1–P6, A1–A8) + 1.4 Communication (C1–C7, own score) | Mindset, Passion, Ability, six culture scores, Nine Box |
 | **2.0 Role Effectiveness** | by position / job title: 2.1 OIC (6), 2.2 Area Manager (8), 2.3 HQ Manager (6), 2.4 DIC (8), 2.5 COO (8), 2.6 CMO (8) | promotion readiness, leadership evaluation, succession |
 | **3.0 Personal Happiness & Growth** | Self only | happiness and personal development |
 
@@ -231,8 +231,8 @@ items below. Each one is a single setting in `server/scoring.py` (marked `CONFIR
    (Core Talent, Potential Stock, Seedling / Main Force, Reliable Member, Learner / High Risk Talent,
    Clock-In Group, Mismatch Talent). This matches "High Risk = Low Mindset, High Ability".
 2. **Failed Core Talent rule.** Someone in the Core Talent cell who fails the rule (Passion < 4.2,
-   A9 < 4.0 or not observed, or severe culture risk) is placed in **Potential Stock**.
-3. **Severe culture risk** = any Mindset item (M1–M6) rated 1.
+   A8 Talent Development < 4.0 or not observed (A9 in the earlier 21-question set; checked in calibration), or severe culture risk) is placed in **Potential Stock**.
+3. **Severe culture risk** = any Mindset item (M1–M12) rated 1.
 4. **Culture risk** (High Risk dashboard) = any Mindset item rated 2 or below, or any of the six culture
    dimensions below 3.20.
 5. **N/O** answers are left out of every average. If every source item is N/O, the score is blank.
@@ -240,9 +240,17 @@ items below. Each one is a single setting in `server/scoring.py` (marked `CONFIR
    High Risk and Talent Pipeline dashboards (tables `turnover_risk`, `talent_pipeline`).
 7. **Chinese names of the Nine Box boxes** (核心人才, 潜力股, 幼苗, 主力军, 可靠成员, 学习者, 高风险人才,
    打卡族, 错配人才) should be checked against OMI's own Chinese terms.
-8. **V3.0 questionnaire.** The amendment refers to an approved 26-question V3.0 questionnaire that has not been
-   supplied. The current 21 universal questions are kept unchanged (version 2026.1); new wording goes through
-   *Questions* → approval → new version.
+8. **V3.0 questionnaire (version 2026.2).** The exact 26 HQ questions: Mindset M1–M12 (six culture scores, two items
+   each), Passion P1–P6, Ability A1–A8. Averages exclude N/O and are unrounded for classification; scores show
+   "Insufficient Data" when nothing was rated. The 21-question set (2026.1) is archived (`qv.2026.1.*` wording,
+   `questionnaire.ARCHIVE`); old assessments show the wording they were answered with.
+   **Score bands** (display only): 1–1.9 Low, 2–2.9 Mid-Low, 3–3.9 Mid, 4–4.9 Mid-High, 5 High. The Nine Box keeps
+   the approved thresholds (High ≥ 4.20, Medium ≥ 3.20), so 3.00–3.19 shows "Mid" but sits in the Nine-Box Low row.
+   **Evidence** is optional on every question (HQ instruction, 17 Dec 2026); set `EVIDENCE_REQUIRED` in
+   `server/questionnaire.py` to `("1", "5")` to require it again.
+   **1.4 Communication Behaviours** (C1–C7, from "Communication Behaviours We Avoid at OMI") are answered by everyone
+   but are not among the 26: own score, risk flag when an item is rated 1–2, never in the Nine Box.
+   Acceptance checks: `tests/test_v3_questionnaire.py`.
 9. **Confidence method** (above) is provisional.
 
 ## Branding

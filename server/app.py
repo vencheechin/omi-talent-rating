@@ -24,9 +24,10 @@ import perms  # noqa: E402
 import assessments  # noqa: E402
 import growth  # noqa: E402
 import orgchart  # noqa: E402
+import scoring  # noqa: E402
 import settings  # noqa: E402
 import questionnaire as qn  # noqa: E402
-from db import LANGS, ROOT, connect, init_schema, now, one, rows  # noqa: E402
+from db import LANGS, ROOT, connect, current_version, init_schema, now, one, rows  # noqa: E402
 
 WEB_DIR = os.path.join(ROOT, "web")
 LOCK = threading.Lock()   # SQLite: serialise access; swap for a pool on PostgreSQL
@@ -167,6 +168,9 @@ def meta(con, user, q, body, args):
         "rating_scale": [c for c, _ in qn.RATING_SCALE],
         "strength_options": qn.STRENGTH_OPTIONS,
         "sections": [{"code": c, "rule": r, "questions": qn.QUESTIONS[c]} for c, _s, r in qn.SECTIONS],
+        "culture_items": [{"code": c, "items": i} for c, i in scoring.CULTURE_DIMENSIONS],
+        "archive": qn.ARCHIVE,
+        "questionnaire_version": current_version(con),
         "role_sets": {"by_title": qn.ROLE_SET_BY_TITLE, "by_position": qn.ROLE_SET_BY_POSITION, "all": qn.ROLE_SETS},
         "pipeline_roles": qn.PIPELINE_ROLES,
         "readiness": qn.READINESS,

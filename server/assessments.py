@@ -64,13 +64,15 @@ def validate(con, payload, require_evidence=True):
         for q in qn.questions_for(pos["code"], job_title(con, payload.get("employee_id"))):
             if answers.get(q) not in qn.RATING_VALUES:
                 errs["q." + q] = "required"
-            elif require_evidence and answers[q] in qn.EVIDENCE_REQUIRED:
+            else:
                 ev = (payload.get("evidence") or {}).get(q) or {}
                 note = (ev.get("note") or "").strip()
-                if ev.get("type") not in qn.EVIDENCE_TYPES or not note:
+                if require_evidence and answers[q] in qn.EVIDENCE_REQUIRED and (ev.get("type") not in qn.EVIDENCE_TYPES or not note):
                     errs["ev." + q] = "required"
                 elif len(note) > qn.EVIDENCE_NOTE_MAX:
                     errs["ev." + q] = "too_long"
+                elif ev.get("type") and ev.get("type") not in qn.EVIDENCE_TYPES:
+                    errs["ev." + q] = "invalid"
     # Section 3.0 (Self only) — validated and stored separately; never part of talent scoring
     errs.update(growth.validate(payload.get("reviewer_type"), payload.get("growth")))
     if errs:
@@ -114,8 +116,9 @@ def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh
     ev = payload.get("evidence") or {}
     def evf(q, k):
         e = ev.get(q) or {}
-        v = (e.get(k) or "").strip() if k == "note" else e.get(k)
-        return (v or None) if (e.get("type") in qn.EVIDENCE_TYPES) else None
+        if k == "type":
+            return e.get("type") if e.get("type") in qn.EVIDENCE_TYPES else None
+        return (e.get("note") or "").strip() or None
     con.executemany(
         """INSERT INTO responses(assessment_id, question_code, rating_code, rating_value, evidence_type, evidence_note)
            VALUES (?,?,?,?,?,?)""",
@@ -147,8 +150,8 @@ def write_scores(con, aid, res):
     con.executemany("INSERT INTO culture_scores(assessment_id, dimension, score, items_rated) VALUES (?,?,?,?)",
                     [(aid, d, v["score"], v["items_rated"]) for d, v in res["culture"].items()])
     con.execute("""INSERT OR REPLACE INTO talent_scores(assessment_id, mindset, passion, ability, leadership,
-                   area_manager, a9, mindset_level, passion_level, ability_level) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                (aid, t["mindset"], t["passion"], t["ability"], None, None, t["a9"],
+                   area_manager, a8, mindset_level, passion_level, ability_level) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (aid, t["mindset"], t["passion"], t["ability"], None, None, t["a8"],
                  t["mindset_level"], t["passion_level"], t["ability_level"]))
     con.execute("""INSERT OR REPLACE INTO nine_box_results(assessment_id, box_code, core_gate_passed,
                    core_gate_fail_reasons, culture_risk, severe_culture_risk, culture_risk_reasons)
@@ -173,7 +176,8 @@ def detail(con, aid):
     resp = rows(con, "SELECT question_code, rating_code, evidence_type, evidence_note FROM responses WHERE assessment_id = ?", (aid,))
     a["responses"] = {r["question_code"]: r["rating_code"] for r in resp}
     a["evidence"] = {r["question_code"]: {"type": r["evidence_type"], "note": r["evidence_note"]}
-                     for r in resp if r["evidence_type"]}
+                     for r in resp if r["evidence_type"] or r["evidence_note"]}
+    a["communication"] = scoring.communication({r["question_code"]: qn.RATING_VALUES.get(r["rating_code"]) for r in resp})
     a["culture"] = {r["dimension"]: r["score"] for r in
                     rows(con, "SELECT dimension, score FROM culture_scores WHERE assessment_id = ?", (aid,))}
     a["talent"] = one(con, "SELECT * FROM talent_scores WHERE assessment_id = ?", (aid,))

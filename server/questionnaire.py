@@ -7,25 +7,32 @@ translation dictionaries.
 # Section 1.0 Universal Assessment (everyone) determines Mindset, Passion, Ability and Nine Box.
 # Section 2.0 Role Effectiveness (by position / job title) is for promotion readiness, leadership
 # evaluation and succession only: it never affects Mindset, Passion, Ability or Nine Box.
+# Section 1.4 Communication Behaviours (everyone, added 17 Dec 2026 from "OMI Culture | Communication Journey:
+# Communication Behaviours We Avoid at OMI"): its own Communication score and risk flag only. It is NOT part of
+# Mindset, Passion, Ability, culture dimensions or the Nine Box.
 # Section 3.0 Personal Happiness & Growth (Self only) lives in growth.py.
 SECTIONS = [
     # code, seq, condition rule ("ALL" or "ROLE:<role set>")
     ("MINDSET", 1, "ALL"),
     ("PASSION", 2, "ALL"),
     ("ABILITY", 3, "ALL"),
-    ("ROLE_OIC", 4, "ROLE:OIC"),                     # 2.1
-    ("ROLE_AREA_MANAGER", 5, "ROLE:AREA_MANAGER"),   # 2.2
-    ("ROLE_HQ_MANAGER", 6, "ROLE:HQ_MANAGER"),       # 2.3
-    ("ROLE_DIC", 7, "ROLE:DIC"),                     # 2.4
-    ("ROLE_COO", 8, "ROLE:COO"),                     # 2.5
-    ("ROLE_CMO", 9, "ROLE:CMO"),                     # 2.6
+    ("COMMUNICATION", 4, "ALL"),                     # 1.4
+    ("ROLE_OIC", 5, "ROLE:OIC"),                     # 2.1
+    ("ROLE_AREA_MANAGER", 6, "ROLE:AREA_MANAGER"),   # 2.2
+    ("ROLE_HQ_MANAGER", 7, "ROLE:HQ_MANAGER"),       # 2.3
+    ("ROLE_DIC", 8, "ROLE:DIC"),                     # 2.4
+    ("ROLE_COO", 9, "ROLE:COO"),                     # 2.5
+    ("ROLE_CMO", 10, "ROLE:CMO"),                    # 2.6
 ]
-UNIVERSAL_SECTIONS = ["MINDSET", "PASSION", "ABILITY"]
+UNIVERSAL_SECTIONS = ["MINDSET", "PASSION", "ABILITY"]     # the 21 talent questions (scoring, Nine Box)
+COMMON_SECTIONS = UNIVERSAL_SECTIONS + ["COMMUNICATION"]  # what everyone answers in 1.0
 
 QUESTIONS = {
-    "MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6"],
+    # V3.0 26-question universal set (HQ amendment, 17 Dec 2026): exact wording in i18n q.<code>
+    "MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"],
     "PASSION": ["P1", "P2", "P3", "P4", "P5", "P6"],
-    "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"],
+    "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"],
+    "COMMUNICATION": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"],
     "ROLE_OIC": ["OIC1", "OIC2", "OIC3", "OIC4", "OIC5", "OIC6"],
     "ROLE_AREA_MANAGER": ["AM1", "AM2", "AM3", "AM4", "AM5", "AM6", "AM7", "AM8"],
     "ROLE_HQ_MANAGER": ["HQ1", "HQ2", "HQ3", "HQ4", "HQ5", "HQ6"],
@@ -54,9 +61,21 @@ RATING_VALUES = dict(RATING_SCALE)
 # Version of the question set in use; stored on every assessment. A wording change approved in the
 # Admin Portal creates the next version (questionnaire_versions); history keeps the old wording.
 VERSION = "2026.1"
+V3_VERSION_NOTE = "V3.0: 26 universal questions (M1-M12, P1-P6, A1-A8) + 1.4 Communication (C1-C7)"
+# Earlier question sets, kept so old assessments show the wording and structure they were answered with.
+# Wording lives in i18n under qv.<version>.<code>.
+ARCHIVE = {
+    "2026.1": {"MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6"],
+               "PASSION": ["P1", "P2", "P3", "P4", "P5", "P6"],
+               "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]},
+}
+ARCHIVE_CODES = sorted({q for v in ARCHIVE.values() for qs in v.values() for q in qs})
+# A Communication item rated 1 or 2 raises the communication risk flag (the behaviour "seriously harms staff happiness")
+COMMUNICATION_RISK_MAX = 2
 
-# V3.0 6.2: a rating of 1 or 5 needs evidence: a type and a short note
-EVIDENCE_REQUIRED = ("1", "5")
+# V3.0 6.2: evidence (a type and a short note) can be added to any question, any rating.
+# Optional everywhere (HQ decision, 17 Dec 2026): no rating requires it.
+EVIDENCE_REQUIRED = ()
 EVIDENCE_TYPES = ["DIRECT_OBSERVATION", "KPI_RECORD", "CUSTOMER_FEEDBACK", "SOP_QUALITY_RECORD",
                   "COACHING_TRAINING_RECORD", "PROJECT_RESULT", "OTHER_DOCUMENTED"]
 EVIDENCE_NOTE_MAX = 200
@@ -107,7 +126,7 @@ TEXT_FIELD_MAX = 200
 def sections_for(position_code, job_title=None):
     """Section codes shown: 1.0 universal sections + the person's 2.x role section (if any)."""
     rs = role_set(position_code, job_title)
-    return UNIVERSAL_SECTIONS + ([role_section(rs)] if rs else [])
+    return COMMON_SECTIONS + ([role_section(rs)] if rs else [])
 
 
 def questions_for(position_code, job_title=None):
@@ -116,3 +135,7 @@ def questions_for(position_code, job_title=None):
 
 def universal_questions():
     return [q for s in UNIVERSAL_SECTIONS for q in QUESTIONS[s]]
+
+
+# Every live question code (all sections), in display order
+ALL_QUESTIONS = [q for s, _seq, _rule in SECTIONS for q in QUESTIONS[s]]

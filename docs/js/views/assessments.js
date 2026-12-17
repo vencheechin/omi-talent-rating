@@ -1,8 +1,8 @@
 // Assessment list and single assessment report.
-import { t } from "../i18n.js?v=176f461dd3fd";
-import { get, onSessionChange } from "../api.js?v=176f461dd3fd";
-import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf } from "../ui.js?v=176f461dd3fd";
-import { growthPanel } from "./happiness.js?v=176f461dd3fd";
+import { t, has } from "../i18n.js?v=1b176b28bf26";
+import { get, onSessionChange } from "../api.js?v=1b176b28bf26";
+import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf, bandChip, fmtOr } from "../ui.js?v=1b176b28bf26";
+import { growthPanel } from "./happiness.js?v=1b176b28bf26";
 
 let filterCycle = "";
 onSessionChange(() => { filterCycle = ""; });
@@ -47,9 +47,20 @@ export function scoreTiles(talent) {
     const v = talent ? talent[k] : null;
     return `<div class="tile"><span class="tile-k">${esc(t("talent." + k))}</span>
       <span class="tile-sub">${esc(t("talent." + k + ".sub"))}</span>
-      <span class="tile-v">${fmt(v)}</span>${levelChip(levelOf(v))}</div>`;
+      <span class="tile-v">${fmtOr(v)}</span>${bandChip(v)}</div>`;
   };
   return `<div class="tiles">${tile("mindset")}${tile("passion")}${tile("ability")}</div>`;
+}
+
+// Section 1.4 Communication: own score + risk flag, kept apart from Mindset / Passion / Ability
+export function commTile(c) {
+  if (!c) return "";
+  return `<div class="role-block"><h3 class="role-h">${esc(t("comm.title"))}</h3>
+    <div class="tiles"><div class="tile tile-role"><span class="tile-k">${esc(t("comm.tile"))}</span>
+      <span class="tile-sub">${esc(t("comm.sub"))}</span>
+      <span class="tile-v">${fmtOr(c.score)}</span>${bandChip(c.score)}</div></div>
+    ${c.risk ? `<p class="risk-line">⚠ ${esc(t("comm.risk"))} · ${c.flagged.join(", ")}</p>` : `<p class="muted small">${esc(t("comm.ok"))}</p>`}
+    <p class="muted small">${esc(t("comm.short"))}</p></div>`;
 }
 
 // Section 2.0 score, shown as a tile like Mindset / Passion / Ability but kept apart from them
@@ -58,20 +69,20 @@ export function roleTile(role) {
   return `<div class="role-block"><h3 class="role-h">2.0 ${esc(t("layer.2"))}</h3>
     <div class="tiles"><div class="tile tile-role"><span class="tile-k">${esc(t("layer.2.tile"))}</span>
       <span class="tile-sub">${esc(t("roleset." + role.role_set))}</span>
-      <span class="tile-v">${fmt(role.score)}</span>${role.score != null ? levelChip(role.level) : ""}</div></div>
+      <span class="tile-v">${fmtOr(role.score)}</span>${bandChip(role.score)}</div></div>
     <p class="muted small">${esc(t("layer.2.short"))}</p></div>`;
 }
 
 export function cultureBars(culture) {
   const dims = ["ALTRUISM", "GRATITUDE", "GROWTH_MINDSET", "NVC", "LONG_TERM_THINKING", "CULTURE_INFLUENCE",
     "OWNERSHIP", "VALUE_CREATION", "TALENT_DEVELOPMENT"];
-  return `<ul class="bars">${dims.map((d) => {
+  return `<ul class="bars">${dims.filter((d) => d in culture).map((d) => {
     const v = culture[d];
     const w = v == null ? 0 : (v / 5) * 100;
     return `<li><span class="bars-l">${esc(t("dim." + d))}</span>
       <span class="bars-t"><span class="bars-f lvl-bg-${(levelOf(v) || "none").toLowerCase()}" style="width:${w}%"></span>
       <i class="tick" style="left:${(3.2 / 5) * 100}%"></i><i class="tick" style="left:${(4.2 / 5) * 100}%"></i></span>
-      <span class="bars-v">${fmt(v)}</span></li>`;
+      <span class="bars-v">${fmtOr(v)}</span></li>`;
   }).join("")}</ul>`;
 }
 
@@ -102,7 +113,12 @@ export function gateAndRisk(nb) {
 
 export async function renderReport(main, [id], ctx) {
   const a = await get("/api/assessments/" + id);
-  const sections = ctx.meta.sections.filter((s) => s.questions.some((q) => q in a.responses));
+  // Answers given with an earlier question set are shown with that set's structure and wording
+  const arch = (ctx.meta.archive || {})[a.questionnaire_version];
+  const sections = (arch ? Object.entries(arch).map(([code, questions]) => ({ code, questions }))
+    .concat(ctx.meta.sections.filter((s) => !(s.code in arch))) : ctx.meta.sections)
+    .filter((s) => s.questions.some((q) => q in a.responses));
+  const qText = (q) => arch && has(`qv.${a.questionnaire_version}.${q}`) ? t(`qv.${a.questionnaire_version}.${q}`) : t("q." + q);
   main.innerHTML = `<div class="page-head"><div><a class="back" href="#/assessments">← ${esc(t("common.back"))}</a>
       <h1>${esc(a.employee_name)}</h1>
       <p class="muted">${esc(t("report.title"))} · ${a.year} ${esc(t("period." + a.period))} · ${esc(t("reviewer." + a.reviewer_type))}
@@ -112,6 +128,7 @@ export async function renderReport(main, [id], ctx) {
       <a class="btn" href="#/360/${a.employee_id}">${esc(t("ts.view"))}</a></div></div>
     <div class="grid2">
       <section class="card"><h2>${esc(t("report.talent"))}</h2>${scoreTiles(a.talent)}
+        ${commTile(a.communication)}
         ${roleTile(a.role)}
       </section>
       <section class="card"><h2>${esc(t("report.nine_box"))} ${boxChip(a.nine_box.box_code)}</h2>${nineBoxGrid(a.nine_box.box_code)}</section>
@@ -125,8 +142,9 @@ export async function renderReport(main, [id], ctx) {
     </div>
     ${a.growth ? growthPanel(Object.assign({}, a.growth, { year: a.year, period: a.period, history: [] }), true) : ""}
     <section class="card"><h2>${esc(t("report.responses"))}</h2>
+      ${arch ? `<p class="muted">${esc(t("report.archived", { v: a.questionnaire_version }))}</p>` : ""}
       ${sections.map((s) => `<h3 class="sec-h">${esc(t("section.letter." + s.code))} · ${esc(t("section." + s.code))}</h3>
-        <ol class="resp">${s.questions.map((q) => `<li><span class="qc">${q}</span><span class="qt">${esc(t("q." + q))}</span>
+        <ol class="resp">${s.questions.map((q) => `<li><span class="qc">${q}</span><span class="qt">${esc(qText(q))}</span>
           <span class="rv rv-${a.responses[q]}">${esc(a.responses[q] === "NO" ? t("rating.short.NO") : a.responses[q])}</span></li>`).join("")}</ol>`).join("")}
     </section>`;
 }

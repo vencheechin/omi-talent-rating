@@ -1,7 +1,7 @@
 // Admin settings (CEO / COO): reviewer name visibility per reviewer group.
-import { t } from "../i18n.js?v=176f461dd3fd";
-import { get, put } from "../api.js?v=176f461dd3fd";
-import { esc, toast, errMsg } from "../ui.js?v=176f461dd3fd";
+import { t } from "../i18n.js?v=1b176b28bf26";
+import { get, put } from "../api.js?v=1b176b28bf26";
+import { esc, toast, errMsg } from "../ui.js?v=1b176b28bf26";
 
 const GROUPS = ["PEER", "DIRECT_REPORT", "MANAGER"];
 

@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS question_sections (
 );
 
 CREATE TABLE IF NOT EXISTS questions (
-    code            TEXT PRIMARY KEY,           -- M1..M6, P1..P6, A1..A9, L1..L6, AM1..AM8
+    code            TEXT PRIMARY KEY,           -- M1..M12, P1..P6, A1..A8, C1..C7, role sets; archived codes (A9) inactive
     section_code    TEXT NOT NULL REFERENCES question_sections(code),
     seq             INTEGER NOT NULL,
     active          INTEGER NOT NULL DEFAULT 1  -- text = translations 'q.<code>'
@@ -181,7 +181,8 @@ CREATE TABLE IF NOT EXISTS talent_scores (
     ability         REAL,
     leadership      REAL,                       -- informational (OIC and above)
     area_manager    REAL,                       -- informational (Area Manager)
-    a9              REAL,
+    a9              REAL,                       -- 21-question set (2026.1) only
+    a8              REAL,                       -- V3.0: Core Talent development item
     mindset_level   TEXT,                       -- HIGH / MEDIUM / LOW
     passion_level   TEXT,
     ability_level   TEXT

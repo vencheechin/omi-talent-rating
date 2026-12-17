@@ -15,16 +15,29 @@ import three_sixty  # noqa: E402
 class Layers(unittest.TestCase):
     def test_everyone_gets_same_universal_questions(self):
         base = qn.universal_questions()
-        self.assertEqual(len(base), 21)
+        self.assertEqual(len(base), 26)
+        self.assertEqual([len(qn.QUESTIONS[s]) for s in qn.UNIVERSAL_SECTIONS], [12, 6, 8])
         for pos, *_ in qn.POSITIONS:
-            self.assertEqual(qn.questions_for(pos)[:21], base)
+            self.assertEqual(qn.questions_for(pos)[:26], base)
 
     def test_role_sets(self):
         self.assertEqual(qn.role_set("OIC"), "OIC")
         self.assertEqual(qn.role_set("EXECUTIVE", "COO"), "COO")
         self.assertEqual(qn.role_set("EXECUTIVE", "CMO"), "CMO")
         self.assertIsNone(qn.role_set("FOH"))
-        self.assertEqual(len(qn.questions_for("DIC")), 21 + 8)
+        self.assertEqual(len(qn.questions_for("DIC")), 26 + 7 + 8)
+        self.assertEqual(len(qn.questions_for("FOH")), 26 + 7)
+
+    def test_communication_is_separate(self):
+        base = {q: 4 for q in qn.universal_questions()}
+        bad = dict(base, **{q: 1 for q in qn.QUESTIONS["COMMUNICATION"]})
+        a, b = scoring.score_assessment(base), scoring.score_assessment(bad)
+        self.assertEqual(a, b)                                     # talent, culture, risk and Nine Box unchanged
+        c = scoring.communication(bad)
+        self.assertEqual((c["score"], c["risk"], len(c["flagged"])), (1.0, True, 7))
+        ok = scoring.communication(dict(base, C1=5, C2=4, C3=None, C4=3, C5=5, C6=4, C7=5))
+        self.assertEqual((round(ok["score"], 2), ok["risk"], ok["items_rated"]), (4.33, False, 6))
+        self.assertIsNone(scoring.communication(base))             # assessments from before 1.4
 
     def test_role_questions_do_not_change_talent(self):
         base = {q: 4 for q in qn.universal_questions()}

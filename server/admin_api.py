@@ -650,7 +650,7 @@ def scoring_config(con, user, q, body, args):
         "talent": scoring.TALENT_DIMENSIONS,
         "culture": [{"code": c, "items": i} for c, i in scoring.CULTURE_DIMENSIONS],
         "core_rule": {"mindset": scoring.CORE_MIN_MINDSET, "passion": scoring.CORE_MIN_PASSION,
-                      "ability": scoring.CORE_MIN_ABILITY, "a9": scoring.CORE_MIN_A9, "fallback": scoring.CORE_FALLBACK_BOX},
+                      "ability": scoring.CORE_MIN_ABILITY, "dev_item": scoring.CORE_DEV_ITEM, "dev_min": scoring.CORE_MIN_DEV_ITEM, "fallback": scoring.CORE_FALLBACK_BOX},
         "nine_box": [{"mindset": m, "ability": a, "box": b} for (m, a), b in scoring.NINE_BOX.items()],
         "culture_risk": {"severe_item_max": scoring.SEVERE_RISK_MAX_ITEM_RATING,
                          "dimension_below": scoring.CULTURE_RISK_DIMENSION_BELOW,

@@ -1,8 +1,8 @@
 // Employee Portal (V3.0 section 4): My Dashboard, My History, My Happiness (confidential).
-import { t } from "../i18n.js?v=176f461dd3fd";
-import { get, put } from "../api.js?v=176f461dd3fd";
-import { esc, fmt, boxChip, levelChip, levelOf, toast, errMsg, posLabel } from "../ui.js?v=176f461dd3fd";
-import { growthPanel } from "./happiness.js?v=176f461dd3fd";
+import { t } from "../i18n.js?v=1b176b28bf26";
+import { get, put } from "../api.js?v=1b176b28bf26";
+import { esc, fmt, boxChip, levelChip, levelOf, bandChip, toast, errMsg, posLabel } from "../ui.js?v=1b176b28bf26";
+import { growthPanel } from "./happiness.js?v=1b176b28bf26";
 
 const cyc = (r) => `${r.year} ${t("period." + r.period)}`;
 
@@ -38,7 +38,7 @@ export async function renderMyDashboard(main, _a, ctx) {
       <section class="card"><h2>${esc(t("v3.me.results"))}</h2>
         ${latest ? `<p class="muted small">${esc(t("v3.me.results_note"))}</p>
           <div class="tiles">${["mindset", "passion", "ability"].map((k) => `<div class="tile"><span class="tile-k">${esc(t("talent." + k))}</span>
-            <span class="tile-v">${fmt(latest[k])}</span>${levelChip(levelOf(latest[k]))}</div>`).join("")}</div>
+            <span class="tile-v">${fmt(latest[k])}</span>${bandChip(latest[k])}</div>`).join("")}</div>
           <p>${esc(cyc(latest))}: ${boxChip(latest.final_box || latest.box_code)}
             <small class="muted">${esc(t(latest.final_box ? "v3.box.final" : "v3.box.system"))}</small></p>
           <p><a href="#/employee/${me.employee_id}">${esc(t("v3.me.journey"))} →</a></p>`

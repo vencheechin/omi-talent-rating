@@ -1,5 +1,5 @@
 // Small rendering helpers shared by all views.
-import { t } from "./i18n.js?v=176f461dd3fd";
+import { t } from "./i18n.js?v=1b176b28bf26";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -7,9 +7,19 @@ export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
 // Scores display to 1 decimal place (stored and classified at 2 decimals)
 export const fmt = (v, d = 1) => (v === null || v === undefined ? "–" : Number(v).toFixed(d));
 
+// Score bands for display (HQ 17 Dec 2026): 1–1.9 Low, 2–2.9 Mid-Low, 3–3.9 Mid, 4–4.9 Mid-High, 5 High.
+// Unrounded value decides the band. The Nine Box keeps its own approved thresholds (levelOf).
+export function bandOf(v) {
+  if (v === null || v === undefined) return null;
+  return v >= 5 ? "HIGH" : v >= 4 ? "MID_HIGH" : v >= 3 ? "MID" : v >= 2 ? "MID_LOW" : "LOW";
+}
+export const bandChip = (v) => { const b = bandOf(v); return b ? `<span class="band band-${b.toLowerCase()}" title="${esc(t("band.title"))}">${esc(t("band." + b))}</span>` : ""; };
+// Score, or "Insufficient Data" when there is nothing to average (all N/O)
+export const fmtOr = (v, d = 1) => (v === null || v === undefined ? `<span class="insuff">${esc(t("insufficient"))}</span>` : Number(v).toFixed(d));
+
 export function levelOf(v) {
   if (v === null || v === undefined) return null;
-  const s = Math.round(v * 100) / 100;
+  const s = v;   // unrounded
   return s >= 4.2 ? "HIGH" : s >= 3.2 ? "MEDIUM" : "LOW";
 }
 

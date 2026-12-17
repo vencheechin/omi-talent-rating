@@ -203,11 +203,12 @@
       "key": "ALBUS",
       "no": "OMI023",
       "name": "Albus",
-      "position": "SUPERVISOR",
-      "role": "EMPLOYEE",
+      "position": "AREA_MANAGER",
+      "role": "MANAGER",
       "unit": "RETAIL_OPS",
-      "outlet": "AU01",
+      "outlet": "AU03",
       "reports_to": "RAY",
+      "level": "AREA_MANAGER",
       "derived": true
     }
   ],
@@ -722,6 +723,6 @@
       "code": "WEBSITE"
     }
   ],
-  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray (CONFIRM).",
+  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray. 2026-12-17 (later): Albus is Area Manager in charge of OMI Chadstone, reporting to Ray (HQ confirmed).",
   "_permissions": "level = V3.0 permission level for a NEW user (later changes are made in the Admin Portal and are not overwritten by re-import). Default EMPLOYEE. grant = extra capabilities. Admins: Ven (CEO + manage permissions), Teo (Super Admin), Ray (COO)."
 }

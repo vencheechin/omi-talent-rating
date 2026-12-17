@@ -48,6 +48,7 @@ MIGRATIONS = [
     ("reviewers", "reopened_by", "INTEGER"),
     ("reviewers", "reopened_at", "TEXT"),
     ("development_plans", "approval", "TEXT NOT NULL DEFAULT 'PROPOSED'"),
+    ("talent_scores", "a8", "REAL"),
 ]
 
 
@@ -64,6 +65,16 @@ def migrate(con):
             con.execute("UPDATE users SET perm_level = ? WHERE role = ?", (level, role))
     con.execute("INSERT OR IGNORE INTO questionnaire_versions(version, status, note) VALUES ('2026.1', 'ACTIVE', "
                 "'1.0 universal (21) + 2.0 role sets + 3.0 growth (current approved set)')")
+    # V3.0 26-question set + 1.4 Communication: the next questionnaire version, once
+    if not con.execute("SELECT 1 FROM questionnaire_versions WHERE note = ?", (qn.V3_VERSION_NOTE,)).fetchone():
+        cur = current_version(con)
+        major, _, minor = cur.partition(".")
+        ver = "%s.%d" % (major, int(minor or 0) + 1)
+        while con.execute("SELECT 1 FROM questionnaire_versions WHERE version = ?", (ver,)).fetchone():
+            ver = "%s.%d" % (major, int(ver.split(".")[1]) + 1)
+        con.execute("UPDATE questionnaire_versions SET status = 'RETIRED' WHERE status = 'ACTIVE'")
+        con.execute("INSERT INTO questionnaire_versions(version, status, approved_at, note) VALUES (?, 'ACTIVE', ?, ?)",
+                    (ver, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), qn.V3_VERSION_NOTE))
     return added
 
 
@@ -85,6 +96,14 @@ def load_reference_data(con):
         for i, q in enumerate(qn.QUESTIONS[code], 1):
             con.execute("INSERT OR REPLACE INTO questions(code, section_code, seq, active) VALUES (?,?,?,1)",
                         (q, code, i))
+    # Archived codes stay in the table (inactive) so old responses keep a valid question code
+    live = set(qn.ALL_QUESTIONS)
+    for ver, secs in qn.ARCHIVE.items():
+        for code, qs in secs.items():
+            for i, q in enumerate(qs, 1):
+                if q not in live:
+                    con.execute("INSERT OR REPLACE INTO questions(code, section_code, seq, active) VALUES (?,?,?,0)",
+                                (q, code, 100 + i))
     for i, (code, value) in enumerate(qn.RATING_SCALE, 1):
         con.execute("INSERT OR REPLACE INTO rating_scale(code, value, seq) VALUES (?,?,?)", (code, value, i))
     for code in qn.REVIEWER_TYPES:

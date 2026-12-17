@@ -1,7 +1,7 @@
 // Employee profile: official score history, Nine Box movement and all visible assessments.
 import { t } from "../i18n.js";
 import { get } from "../api.js";
-import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf } from "../ui.js";
+import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf, bandChip } from "../ui.js";
 import { growthPanel } from "./happiness.js";
 import { orgPanel } from "./org.js";
 import { lineChart } from "../charts.js";
@@ -21,7 +21,7 @@ export async function renderProfile(main, [id], ctx) {
       <a class="btn" href="#/360/${e.id}">${esc(t("ts.view"))}</a></div></div>
     <h2 class="panel-h"><span class="step step-h">1.0</span>${esc(t("pg.talent"))} <small class="muted">${esc(t("layer.1.note"))}</small></h2>
     ${latest ? `<div class="kpis">${["mindset", "passion", "ability"].map((k) => `<div class="kpi${below(k) ? " kpi-warn" : ""}"><span>${esc(t("talent." + k))}</span>
-      <b>${fmt(latest[k])}</b><small>${levelChip(levelOf(latest[k]))} ${esc(latest.bucket)}</small>
+      <b>${fmt(latest[k])}</b><small>${bandChip(latest[k])} ${esc(latest.bucket)}</small>
       ${below(k) ? `<small class="warn-text">${esc(t("flag.BELOW_ROLE_STANDARD"))} (≥ ${rsMin.toFixed(1)})</small>` : ""}</div>`).join("")}
       <div class="kpi"><span>${esc(t("report.nine_box"))}</span><b class="kpi-chip">${boxChip(Object.keys(latest.boxes).find((b) => latest.boxes[b]))}</b><small>${esc(latest.bucket)}</small></div></div>` : ""}
     <div class="grid2 grid-wide">

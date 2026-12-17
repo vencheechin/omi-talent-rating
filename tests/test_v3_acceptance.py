@@ -129,18 +129,32 @@ class V3(unittest.TestCase):
         self.assertEqual(self.call(emp, "POST", "/api/my/tasks/%d/submit" % task["id"], body)[0], 409)   # read-only
         self.assertEqual(self.call(emp, "PUT", "/api/my/tasks/%d/draft" % task["id"], body)[0], 409)
 
-    def test_04b_evidence_required_for_1_and_5(self):
-        mgr = self.acct["OIC"]
-        task = self.ok(mgr, "GET", "/api/my/tasks/%d" % self.pending(mgr, "MANAGER")[0]["id"])
-        body = self.answer(task, "5")
-        st, d = self.call(mgr, "POST", "/api/my/tasks/%d/submit" % task["id"], body)
-        self.assertEqual(st, 400)
-        self.assertTrue(all(k.startswith("ev.") for k in d["errors"]))
-        body["evidence"] = {q: {"type": "KPI_RECORD", "note": "Monthly KPI sheet"} for q in body["answers"]}
+    def test_04b_evidence_optional_everywhere(self):
+        mgr = db.one(self.con, """SELECT e.full_name FROM reviewers r JOIN employees e ON e.id = r.reviewer_employee_id
+                                   WHERE r.reviewer_type = 'MANAGER' AND r.status = 'PENDING' GROUP BY e.id
+                                   HAVING COUNT(*) >= 2 ORDER BY e.id LIMIT 1""")["full_name"]
+        tasks = self.pending(mgr, "MANAGER")
+        task = self.ok(mgr, "GET", "/api/my/tasks/%d" % tasks[0]["id"])
+        self.assertIn("COMMUNICATION", [s["code"] for s in task["sections"] if s["layer"] == "1.0"])
+        body = self.answer(task, "5")                               # 5s with no evidence: accepted
         aid = self.ok(mgr, "POST", "/api/my/tasks/%d/submit" % task["id"], body)["id"]
-        ev = db.one(self.con, "SELECT evidence_type, evidence_note FROM responses WHERE assessment_id = ? LIMIT 1", (aid,))
-        self.assertEqual(ev["evidence_type"], "KPI_RECORD")
-        self.assertEqual(db.one(self.con, "SELECT questionnaire_version AS v FROM assessments WHERE id = ?", (aid,))["v"], qn.VERSION)
+        self.assertEqual(db.one(self.con, "SELECT COUNT(*) AS n FROM responses WHERE assessment_id = ? AND evidence_type IS NOT NULL",
+                                (aid,))["n"], 0)
+        task = self.ok(mgr, "GET", "/api/my/tasks/%d" % tasks[1]["id"])
+        body = self.answer(task, "3")                               # evidence on a 3, and a note with no type
+        body["evidence"] = {"M1": {"type": "KPI_RECORD", "note": "Monthly KPI sheet"}, "A2": {"note": "Rostered 6 days"},
+                            "P1": {"type": "NOT_A_TYPE"}}
+        st, d = self.call(mgr, "POST", "/api/my/tasks/%d/submit" % task["id"], body)
+        self.assertEqual((st, d["errors"]), (400, {"ev.P1": "invalid"}))
+        del body["evidence"]["P1"]
+        aid = self.ok(mgr, "POST", "/api/my/tasks/%d/submit" % task["id"], body)["id"]
+        a = self.ok(self.acct["SUPER_ADMIN"], "GET", "/api/assessments/%d" % aid)
+        self.assertEqual(a["evidence"]["M1"], {"type": "KPI_RECORD", "note": "Monthly KPI sheet"})
+        self.assertEqual(a["evidence"]["A2"], {"type": None, "note": "Rostered 6 days"})
+        self.assertEqual(a["communication"]["score"], 3.0)
+        self.assertFalse(a["communication"]["risk"])
+        self.assertEqual(db.one(self.con, "SELECT questionnaire_version AS v FROM assessments WHERE id = ?", (aid,))["v"],
+                         db.current_version(self.con))
 
     # ------------------------------------------------------------ 5. OIC and Area Manager questions in the right cases
     def test_05_role_questions(self):
@@ -155,7 +169,7 @@ class V3(unittest.TestCase):
             task = self.ok(who, "GET", "/api/my/tasks/%d" % r["id"])
             role = [s["code"] for s in task["sections"] if s["layer"] == "2.0"]
             self.assertEqual(role, [sec] if sec else [], pos)
-            self.assertEqual(len([s for s in task["sections"] if s["layer"] == "1.0"]), 3)
+            self.assertEqual(len([s for s in task["sections"] if s["layer"] == "1.0"]), 4)   # 1.1-1.3 + 1.4 Communication
 
     # ------------------------------------------------------------ 7. peer and direct-report reviews have no 3.0
     def test_07_no_growth_for_others(self):
