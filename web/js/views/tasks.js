@@ -39,7 +39,17 @@ function steps() {
 
 export async function renderWizard(main, [id], ctx) {
   if (!st || st.task.id !== Number(id)) {
-    const task = await get("/api/my/tasks/" + id);
+    let task;
+    try {
+      task = await get("/api/my/tasks/" + id);
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 403) throw err;
+      // A task link opens only for the reviewer it is assigned to (and demo data restarts with each new version)
+      main.innerHTML = `<section class="card no-access"><h1>${esc(t("v3.task.missing"))}</h1>
+        <p>${esc(t("v3.task.missing_why"))}</p>${ctx.me && ctx.me.demo ? `<p class="muted">${esc(t("v3.task.missing_demo"))}</p>` : ""}
+        <p><a class="btn" href="#/tasks">${esc(t("v3.task.missing_go"))}</a></p></section>`;
+      return;
+    }
     const d = task.draft || {};
     st = { task, step: 0, answers: d.answers || {}, evidence: d.evidence || {}, growth: d.growth || blankGrowth(),
       biggest_strength: d.biggest_strength || "", biggest_development: d.biggest_development || "",

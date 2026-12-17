@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t, has } from "../i18n.js?v=94dee49bef94";
-import { get, put, post, onSessionChange } from "../api.js?v=94dee49bef94";
-import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=94dee49bef94";
-import { taskCard } from "./my.js?v=94dee49bef94";
+import { t, has } from "../i18n.js?v=c95115d4cd13";
+import { get, put, post, onSessionChange } from "../api.js?v=c95115d4cd13";
+import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=c95115d4cd13";
+import { taskCard } from "./my.js?v=c95115d4cd13";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
@@ -39,7 +39,17 @@ function steps() {
 
 export async function renderWizard(main, [id], ctx) {
   if (!st || st.task.id !== Number(id)) {
-    const task = await get("/api/my/tasks/" + id);
+    let task;
+    try {
+      task = await get("/api/my/tasks/" + id);
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 403) throw err;
+      // A task link opens only for the reviewer it is assigned to (and demo data restarts with each new version)
+      main.innerHTML = `<section class="card no-access"><h1>${esc(t("v3.task.missing"))}</h1>
+        <p>${esc(t("v3.task.missing_why"))}</p>${ctx.me && ctx.me.demo ? `<p class="muted">${esc(t("v3.task.missing_demo"))}</p>` : ""}
+        <p><a class="btn" href="#/tasks">${esc(t("v3.task.missing_go"))}</a></p></section>`;
+      return;
+    }
     const d = task.draft || {};
     st = { task, step: 0, answers: d.answers || {}, evidence: d.evidence || {}, growth: d.growth || blankGrowth(),
       biggest_strength: d.biggest_strength || "", biggest_development: d.biggest_development || "",

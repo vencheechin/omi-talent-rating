@@ -1148,5 +1148,9 @@
   "band.title": "Score bands: 1–1.9 Low · 2–2.9 Mid-Low · 3–3.9 Mid · 4–4.9 Mid-High · 5 High",
   "insufficient": "Insufficient Data",
   "report.archived": "Answered with questionnaire version {v}: earlier wording shown.",
-  "v3.cal.dev_item_note": "Core Talent rule: {code} Talent Development must be at least {min} (A9 in the earlier 21-question set). Check it here before confirming Core Talent."
+  "v3.cal.dev_item_note": "Core Talent rule: {code} Talent Development must be at least {min} (A9 in the earlier 21-question set). Check it here before confirming Core Talent.",
+  "v3.task.missing": "This assessment is not in your list",
+  "v3.task.missing_why": "An assessment link opens only for the person it is assigned to. You are signed in as someone else, or the assessment no longer exists.",
+  "v3.task.missing_demo": "Demo: the sample data starts again each time a new version is published, so links saved earlier can point to a different assessment.",
+  "v3.task.missing_go": "Go to My Assessments"
 }

@@ -1,7 +1,7 @@
 // 360° view: Self vs Manager vs Peers vs Subordinates for one employee in one cycle.
-import { t } from "../i18n.js?v=94dee49bef94";
-import { get } from "../api.js?v=94dee49bef94";
-import { esc, fmt, boxChip, options, cycleLabel } from "../ui.js?v=94dee49bef94";
+import { t } from "../i18n.js?v=c95115d4cd13";
+import { get } from "../api.js?v=c95115d4cd13";
+import { esc, fmt, boxChip, options, cycleLabel } from "../ui.js?v=c95115d4cd13";
 
 const GROUPS = ["SELF", "MANAGER", "PEER", "DIRECT_REPORT"];
 const cycleChoice = {};   // employee id -> chosen cycle
