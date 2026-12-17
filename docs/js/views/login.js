@@ -1,8 +1,8 @@
 // Sign-in. Production: Employee ID + password (checked on the server; company SSO can replace this).
 // Public demo only: a password-free account picker, one test account per permission level.
-import { t } from "../i18n.js?v=c95115d4cd13";
-import { get, post } from "../api.js?v=c95115d4cd13";
-import { esc, errMsg, posLabel } from "../ui.js?v=c95115d4cd13";
+import { t } from "../i18n.js?v=ac7cea117050";
+import { get, post } from "../api.js?v=ac7cea117050";
+import { esc, errMsg, posLabel } from "../ui.js?v=ac7cea117050";
 
 let mode = null;
 let users = null;

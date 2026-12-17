@@ -728,3 +728,25 @@ td.insuff { font-size: .78rem; }
 .qt-title { color: var(--navy); }
 .dim-h { margin: 1rem 0 .2rem; color: var(--ochre); font-size: .95rem; }
 .dim-h small { color: var(--muted); font-weight: 400; }
+
+/* one question = one line: text · score buttons · ⋯ (evidence opens below on demand) */
+.qrow, .qrow:has(.rate-btns) { grid-template-columns: minmax(0, 1fr) auto auto !important; gap: .3rem .8rem; align-items: center; }
+.qrow .rate-btns { width: 25rem; max-width: none; gap: .35rem; }
+.qrow .rb-scale { gap: .3rem; }
+.qrow .rb span, .qrow .rb-scale .rb:first-child span { height: 36px; font-size: .95rem; }
+.qrow .rb-NO span { min-width: 44px; }
+.qrow .rmeaning, .qrow .evidence { grid-column: 1 / -1; }
+.qrow .rmeaning { text-align: right; margin-top: -.15rem; font-size: .8rem; }
+.ev-more { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--white); color: var(--muted);
+  font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.ev-more:hover, .ev-more[aria-expanded="true"] { background: var(--card-beige); color: var(--navy); }
+.ev-more.has-ev { border-color: var(--ochre); color: var(--ochre); }
+.evidence[hidden] { display: none; }
+@media (max-width: 900px) {
+  .qrow, .qrow:has(.rate-btns) { grid-template-columns: minmax(0, 1fr) auto !important; }
+  .qrow .qlabel { grid-column: 1 / -1; }
+  .qrow .rate-btns { width: 100%; }
+  .qrow .rmeaning { text-align: left; }
+}
+.qrow .rmeaning { display: none; }   /* meaning shows on hover (button title) and in the scale guide, keeping one line */
+@media (max-width: 600px) { .qrow .evidence { grid-template-columns: 1fr; } .qrow .evidence .input { height: 2.3rem; } }

@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t, has } from "../i18n.js?v=c95115d4cd13";
-import { get, put, post, onSessionChange } from "../api.js?v=c95115d4cd13";
-import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=c95115d4cd13";
-import { taskCard } from "./my.js?v=c95115d4cd13";
+import { t, has } from "../i18n.js?v=ac7cea117050";
+import { get, put, post, onSessionChange } from "../api.js?v=ac7cea117050";
+import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=ac7cea117050";
+import { taskCard } from "./my.js?v=ac7cea117050";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
@@ -154,11 +154,14 @@ function question(q, meta) {
       <input type="radio" name="q_${q}" value="${c}" data-q="${q}"${a === c ? " checked" : ""}><span>${c === "NO" ? "N/O" : c}</span></label>`;
   const ev = st.evidence[q] || {};
   const evErr = st.errors["ev." + q];
+  const evOpen = evErr || ev.type || (ev.note || "").trim() || (st.evOpen || {})[q];
   return `<div class="qrow${st.errors["q." + q] ? " has-err" : ""}" id="row_${q}">
     <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span>${has("qt." + q) ? `<b class="qt-title">${esc(t("qt." + q))}</b> ` : ""}${esc(t("q." + q))}</span>
     <div class="rate-btns" role="radiogroup" aria-labelledby="ql_${q}"><div class="rb-scale">${["1", "2", "3", "4", "5"].map(btn).join("")}</div>${btn("NO")}</div>
+    <button type="button" class="ev-more${ev.type || (ev.note || "").trim() ? " has-ev" : ""}" data-more="${q}" aria-expanded="${evOpen ? "true" : "false"}"
+      aria-controls="ev_${q}" title="${esc(t("v3.ev.title"))}">⋯</button>
     <small class="rmeaning" id="rm_${q}">${a ? esc(t("rating." + a).replace(/^[^—]*—\s*/, "")) : ""}</small>
-    <div class="evidence${evErr ? " has-err" : ""}"><b>${esc(t("v3.ev.title"))}</b>
+    <div class="evidence${evErr ? " has-err" : ""}" id="ev_${q}"${evOpen ? "" : " hidden"}><b>${esc(t("v3.ev.title"))}</b>
       <select class="input" data-ev="${q}" data-k="type"${evErr ? ' aria-invalid="true"' : ""}>${options(meta.evidence_types, ev.type, (c) => t("v3.ev." + c))}</select>
       <input class="input" data-ev="${q}" data-k="note" maxlength="${meta.evidence_max}" value="${esc(ev.note || "")}" placeholder="${esc(t("v3.ev.note"))}">
     </div></div>`;
@@ -286,6 +289,14 @@ function bind(main, ctx, cur) {
       prog.textContent = t("form.progress", { done: secs.reduce((n, s) => n + s.questions.filter((x) => st.answers[x]).length, 0),
         total: secs.reduce((n, s) => n + s.questions.length, 0) });
     }
+  }));
+  f.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => {
+    const q = b.dataset.more, box = f.querySelector("#ev_" + q);
+    const open = box.hidden;
+    box.hidden = !open;
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    st.evOpen = Object.assign({}, st.evOpen, { [q]: open });
+    if (open) box.querySelector("select").focus();
   }));
   f.querySelectorAll("[data-ev]").forEach((el) => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
     const q = el.dataset.ev;

@@ -1,9 +1,9 @@
 // Manager access (V3.0 section 5): direct reports, their published outcomes, recommended development
 // actions and approved plans. Managers cannot change scores, questions or final ratings.
-import { t } from "../i18n.js?v=c95115d4cd13";
-import { get, post, put } from "../api.js?v=c95115d4cd13";
-import { esc, fmt, boxChip, options, toast, errMsg, posLabel, BOX_ORDER } from "../ui.js?v=c95115d4cd13";
-import { progressChip } from "./my.js?v=c95115d4cd13";
+import { t } from "../i18n.js?v=ac7cea117050";
+import { get, post, put } from "../api.js?v=ac7cea117050";
+import { esc, fmt, boxChip, options, toast, errMsg, posLabel, BOX_ORDER } from "../ui.js?v=ac7cea117050";
+import { progressChip } from "./my.js?v=ac7cea117050";
 
 let open = null;   // employee id with the form open
 
