@@ -41,6 +41,7 @@ DEV_EXAMPLES = ["Needs to give feedback earlier instead of waiting for issues to
 
 def run(con, rng_seed=7, demo_staff=True):
     rng = random.Random(rng_seed)
+    pick = random.Random(rng_seed + 1)   # strength / development choices: own stream, so the ratings stay as before
     used = set()
 
     def name():
@@ -227,9 +228,11 @@ def run(con, rng_seed=7, demo_staff=True):
             mgr_uid = next(x["uid"] for x in people if x["id"] == p["manager"])
             def payload(kind):
                 extra = {"growth": growth_payload(p, step)} if kind == "SELF" else {}
-                return dict(base, reviewer_type=kind, answers=answers(p, step, kind), **extra,
-                            biggest_strength=rng.choice(qn.STRENGTH_OPTIONS),
-                            biggest_development=rng.choice(qn.STRENGTH_OPTIONS),
+                ans = answers(p, step, kind)
+                rng.random(), rng.random()   # keep the main stream's length, so the demo ratings / Nine Box mix stay put
+                return dict(base, reviewer_type=kind, answers=ans, **extra,
+                            biggest_strength=pick.choice(qn.STRENGTH_OPTIONS),
+                            biggest_development=pick.choice(qn.STRENGTH_OPTIONS),
                             outstanding_example=rng.choice(EXAMPLES) if rng.random() < 0.4 else "",
                             development_example=rng.choice(DEV_EXAMPLES) if rng.random() < 0.3 else "")
             assessments.save(con, payload("MANAGER"), p["manager"], mgr_uid, end + "T09:00:00Z", refresh=False, require_evidence=False)

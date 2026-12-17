@@ -108,7 +108,17 @@ REVIEWER_TYPES = ["SELF", "MANAGER", "PEER", "DIRECT_REPORT"]
 
 CYCLE_PERIODS = ["Q1", "Q2", "Q3", "Q4", "H1", "H2"]
 
-STRENGTH_OPTIONS = [
+# Strength & Development Framework V2.0 (HQ, 17 Dec 2026): 17 approved competencies in three groups, used for
+# Biggest Strength (最大优势) and Primary Development Priority (最重要的发展领域). Stored as these stable IDs;
+# labels live in i18n comp.<ID>. Do not add, remove, rename or combine.
+COMPETENCY_GROUPS = [
+    ("MINDSET", ["M01", "M02", "M03", "M04", "M05", "M06"]),
+    ("PASSION", ["P01", "P02", "P03", "P04", "P05"]),
+    ("ABILITY", ["A01", "A02", "A03", "A04", "A05", "A06"]),
+]
+STRENGTH_OPTIONS = [c for _g, cs in COMPETENCY_GROUPS for c in cs]
+# The earlier 12-option list: kept (inactive) so older assessments and plans still show their choice
+ARCHIVED_STRENGTH_OPTIONS = [
     "ALTRUISM", "GRATITUDE", "GROWTH_MINDSET", "NVC", "LONG_TERM_THINKING",
     "CULTURE_INFLUENCE", "OWNERSHIP", "VALUE_CREATION", "PROBLEM_SOLVING",
     "TALENT_DEVELOPMENT", "LEARNING_AGILITY", "CONTINUOUS_IMPROVEMENT",

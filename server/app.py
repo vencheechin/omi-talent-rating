@@ -167,6 +167,7 @@ def meta(con, user, q, body, args):
         "latest_cycle_id": latest_cycle_id(con),
         "rating_scale": [c for c, _ in qn.RATING_SCALE],
         "strength_options": qn.STRENGTH_OPTIONS,
+        "competency_groups": [{"code": g, "items": cs} for g, cs in qn.COMPETENCY_GROUPS],
         "sections": [{"code": c, "rule": r, "questions": qn.QUESTIONS[c]} for c, _s, r in qn.SECTIONS],
         "culture_items": [{"code": c, "items": i} for c, i in scoring.CULTURE_DIMENSIONS],
         "archive": qn.ARCHIVE,

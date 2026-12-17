@@ -181,3 +181,40 @@ class Questionnaire26(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StrengthFramework(unittest.TestCase):
+    """Strength & Development Framework V2.0: 17 competencies in 3 groups, stable IDs."""
+    @classmethod
+    def setUpClass(cls):
+        app.DEMO = True
+        app.open_db(":memory:", seed_if_empty=True)
+        cls.con = app.CON
+
+    def test_framework(self):
+        self.assertEqual([(g, len(cs)) for g, cs in qn.COMPETENCY_GROUPS], [("MINDSET", 6), ("PASSION", 5), ("ABILITY", 6)])
+        self.assertEqual(len(qn.STRENGTH_OPTIONS), 17)
+        zh = {c: ZH["comp." + c] for c in qn.STRENGTH_OPTIONS}
+        self.assertEqual(zh, {"M01": "利他", "M02": "感恩", "M03": "成长型思维", "M04": "非暴力沟通", "M05": "长期主义",
+                              "M06": "文化传播", "P01": "主动性", "P02": "责任担当", "P03": "坚持执行", "P04": "持续改善",
+                              "P05": "价值创造", "A01": "岗位专业能力", "A02": "工作交付能力", "A03": "问题解决能力",
+                              "A04": "学习与适应能力", "A05": "系统改善能力", "A06": "人才培养能力"})
+        self.assertEqual([EN["comp." + c] for c in ("M04", "P03", "A04", "A06")],
+                         ["Nonviolent Communication", "Perseverance", "Learning & Adaptability", "People Development"])
+        self.assertEqual(ZH["form.biggest_development"], "最重要的发展领域")
+
+    def test_stored_as_ids_and_required(self):
+        codes = {r["biggest_strength"] for r in db.rows(self.con, "SELECT biggest_strength FROM assessments")}
+        self.assertTrue(codes <= set(qn.STRENGTH_OPTIONS))
+        base = db.one(self.con, "SELECT * FROM assessments LIMIT 1")
+        payload = {"employee_id": base["employee_id"], "outlet_id": base["outlet_id"], "department_id": base["department_id"],
+                   "position_code": base["position_code"], "reviewer_type": "MANAGER", "period": "Q4", "year": 2026,
+                   "answers": {}, "biggest_strength": "ALTRUISM", "biggest_development": ""}
+        try:
+            assessments.validate(self.con, payload)
+        except assessments.ValidationError as e:
+            errs = e.errors if hasattr(e, "errors") else e.args[0]
+        self.assertEqual(errs.get("biggest_strength"), "required")        # archived code refused for new entries
+        self.assertEqual(errs.get("biggest_development"), "required")     # both mandatory
+        # an older record with an archived code still has a valid option row (history kept)
+        self.assertIsNotNone(db.one(self.con, "SELECT 1 FROM strength_options WHERE code = 'ALTRUISM'"))

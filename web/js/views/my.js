@@ -1,7 +1,7 @@
 // Employee Portal (V3.0 section 4): My Dashboard, My History, My Happiness (confidential).
 import { t } from "../i18n.js";
 import { get, put } from "../api.js";
-import { esc, fmt, boxChip, levelChip, levelOf, bandChip, toast, errMsg, posLabel } from "../ui.js";
+import { esc, fmt, boxChip, levelChip, levelOf, bandChip, compLabel, toast, errMsg, posLabel } from "../ui.js";
 import { growthPanel } from "./happiness.js";
 
 const cyc = (r) => `${r.year} ${t("period." + r.period)}`;
@@ -48,7 +48,7 @@ export async function renderMyDashboard(main, _a, ctx) {
       ${d.development.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("v3.dev.action"))}</th><th>${esc(t("v3.dev.area"))}</th>
         <th>${esc(t("v3.dev.responsible"))}</th><th>${esc(t("v3.dev.target"))}</th><th>${esc(t("v3.dev.progress"))}</th></tr></thead><tbody>
         ${d.development.map((p) => `<tr><td>${esc(p.action)}${p.follow_up ? `<span class="sub">${esc(p.follow_up)}</span>` : ""}</td>
-          <td>${p.development_area ? esc(t("dim." + p.development_area)) : "–"}</td><td>${esc(p.responsible_name || "–")}</td>
+          <td>${p.development_area ? esc(compLabel(p.development_area)) : "–"}</td><td>${esc(p.responsible_name || "–")}</td>
           <td class="nowrap">${esc(p.target_date || "–")}</td><td>${progressChip(p.progress)}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="muted">${esc(t("v3.me.no_dev"))}</p>`}</section>`;
   bindPassword(main, ctx);

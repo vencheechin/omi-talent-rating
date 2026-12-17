@@ -750,3 +750,9 @@ td.insuff { font-size: .78rem; }
 }
 .qrow .rmeaning { display: none; }   /* meaning shows on hover (button title) and in the scale guide, keeping one line */
 @media (max-width: 600px) { .qrow .evidence { grid-template-columns: 1fr; } .qrow .evidence .input { height: 2.3rem; } }
+/* Strength & Development Framework V2.0: category → competency */
+.comp-pick { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(10rem, 1.4fr); gap: .5rem; }
+.comp-pick select:disabled { opacity: .6; }
+@media (max-width: 600px) { .comp-pick { grid-template-columns: 1fr; } }
+.comp-grid { grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; }
+@media (max-width: 760px) { .comp-grid { grid-template-columns: 1fr; } }

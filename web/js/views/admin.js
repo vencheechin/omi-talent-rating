@@ -2,7 +2,7 @@
 // and the caller's scope again; these pages never decide access on their own.
 import { t } from "../i18n.js";
 import { get, post, put, del, onSessionChange } from "../api.js";
-import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js";
+import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, compLabel, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js";
 import { progressChip } from "./my.js";
 
 const F = {};                       // shared filters: cycle_id, outlet_id, department_id, country_code, position_code, reviewer_type
@@ -302,7 +302,7 @@ async function development(main, _id, ctx) {
       <th>${esc(t("v3.dev.strength"))}</th><th>${esc(t("v3.dev.area"))}</th><th>${esc(t("v3.dev.action"))}</th><th>${esc(t("v3.dev.responsible"))}</th>
       <th>${esc(t("v3.dev.target"))}</th><th>${esc(t("v3.dev.progress"))}</th><th>${esc(t("v3.dev.approval"))}</th></tr></thead><tbody>
       ${list.map((p) => `<tr><td><a href="#/employee/${p.employee_id}">${esc(p.employee_name)}</a></td><td class="nowrap">${esc(cyc(p))}</td>
-        <td>${p.strength ? esc(t("dim." + p.strength)) : "–"}</td><td>${p.development_area ? esc(t("dim." + p.development_area)) : "–"}</td>
+        <td>${esc(compLabel(p.strength))}</td><td>${esc(compLabel(p.development_area))}</td>
         <td>${esc(p.action)}${p.follow_up ? `<span class="sub">${esc(p.follow_up)}</span>` : ""}<span class="sub">${esc(t("v3.dev.changes", { n: p.changes }))}</span></td>
         <td>${esc(p.responsible_name || "–")}</td><td class="nowrap">${esc(p.target_date || "–")}</td><td>${progressChip(p.progress)}</td>
         <td>${p.approval === "PROPOSED" && canM ? `<button class="btn-link" data-ap="${p.id}" data-v="APPROVED">${esc(t("v3.approve"))}</button>

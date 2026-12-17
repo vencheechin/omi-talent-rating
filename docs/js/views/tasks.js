@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t, has } from "../i18n.js?v=ac7cea117050";
-import { get, put, post, onSessionChange } from "../api.js?v=ac7cea117050";
-import { esc, options, toast, errMsg, posLabel } from "../ui.js?v=ac7cea117050";
-import { taskCard } from "./my.js?v=ac7cea117050";
+import { t, has } from "../i18n.js?v=e42f8a568fa7";
+import { get, put, post, onSessionChange } from "../api.js?v=e42f8a568fa7";
+import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=e42f8a568fa7";
+import { taskCard } from "./my.js?v=e42f8a568fa7";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
@@ -128,8 +128,8 @@ function body(cur, ctx) {
   // review
   const all = task.sections.flatMap((s) => s.questions);
   const missing = all.filter((q) => !st.answers[q]).length;
-  const strength = (id, label) => `<label class="field${st.errors[id] ? " has-err" : ""}" for="${id}"><span>${esc(label)} *</span>
-      <select id="${id}" class="input"${st.errors[id] ? ' aria-invalid="true"' : ""}>${options(meta.strength_options, st[id], (c) => t("dim." + c))}</select></label>`;
+  const strength = (id, label) => `<div class="field${st.errors[id] ? " has-err" : ""}"><span>${esc(label)} *</span>
+      ${compPicker(id, st[id], meta, !!st.errors[id])}</div>`;
   const text = (id, label) => `<label class="field" for="${id}"><span>${esc(label)} <small class="muted">(${esc(t("form.optional"))})</small></span>
       <textarea id="${id}" class="input" rows="2" maxlength="${meta.text_max}">${esc(st[id])}</textarea></label>`;
   const count = (c) => all.filter((q) => st.answers[q] === c).length;
@@ -138,7 +138,7 @@ function body(cur, ctx) {
         ${missing ? `<span class="warn-text">${esc(t("v3.wiz.review_missing", { n: missing }))}</span>` : ""}</p>
       <ul class="rcount">${["5", "4", "3", "2", "1", "NO"].map((c) => `<li><b class="rb-key rb-${c}">${c === "NO" ? "N/O" : c}</b> ${count(c)}</li>`).join("")}</ul>
       <p class="muted small">${esc(t("v3.wiz.no_result"))}</p>
-      <div class="fgrid">${strength("biggest_strength", t("form.biggest_strength"))}${strength("biggest_development", t("form.biggest_development"))}</div>
+      <div class="fgrid fgrid-2 comp-grid">${strength("biggest_strength", t("form.biggest_strength"))}${strength("biggest_development", t("form.biggest_development"))}</div>
       ${text("outstanding_example", t("form.outstanding_example"))}${text("development_example", t("form.development_example"))}
       <p class="note">${esc(t("v3.wiz.final"))}</p></section>`;
 }
@@ -327,8 +327,7 @@ function bind(main, ctx, cur) {
     box.querySelector("#skn").textContent = t("h.skills_count", { n: st.growth.skills.length });
   });
   for (const id of ["biggest_strength", "biggest_development"]) {
-    const el = f.querySelector("#" + id);
-    if (el) el.addEventListener("change", () => { st[id] = el.value; delete st.errors[id]; });
+    wireCompPicker(f, id, meta, (v) => { st[id] = v; delete st.errors[id]; });
   }
   for (const id of ["outstanding_example", "development_example"]) {
     const el = f.querySelector("#" + id);

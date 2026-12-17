@@ -52,8 +52,9 @@ def validate(con, payload, require_evidence=True):
     need("reviewer_type", "SELECT code FROM reviewer_types WHERE code = ?", (payload.get("reviewer_type"),))
     need("period", "SELECT 1 WHERE ? IN ('Q1','Q2','Q3','Q4','H1','H2')", (payload.get("period"),))
     need("year", "SELECT 1 WHERE CAST(? AS INTEGER) BETWEEN 2020 AND 2100", (payload.get("year"),))
-    need("biggest_strength", "SELECT code FROM strength_options WHERE code = ?", (payload.get("biggest_strength"),))
-    need("biggest_development", "SELECT code FROM strength_options WHERE code = ?", (payload.get("biggest_development"),))
+    for f in ("biggest_strength", "biggest_development"):   # one of the 17 approved competencies (archived codes refused)
+        if payload.get(f) not in qn.STRENGTH_OPTIONS:
+            errs[f] = "required"
     for f in ("outstanding_example", "development_example"):
         v = payload.get(f) or ""
         if len(v) > qn.TEXT_FIELD_MAX:

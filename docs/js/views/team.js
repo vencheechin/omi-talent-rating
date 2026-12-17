@@ -1,9 +1,9 @@
 // Manager access (V3.0 section 5): direct reports, their published outcomes, recommended development
 // actions and approved plans. Managers cannot change scores, questions or final ratings.
-import { t } from "../i18n.js?v=ac7cea117050";
-import { get, post, put } from "../api.js?v=ac7cea117050";
-import { esc, fmt, boxChip, options, toast, errMsg, posLabel, BOX_ORDER } from "../ui.js?v=ac7cea117050";
-import { progressChip } from "./my.js?v=ac7cea117050";
+import { t } from "../i18n.js?v=e42f8a568fa7";
+import { get, post, put } from "../api.js?v=e42f8a568fa7";
+import { esc, fmt, boxChip, options, toast, errMsg, posLabel, BOX_ORDER, compOptions } from "../ui.js?v=e42f8a568fa7";
+import { progressChip } from "./my.js?v=e42f8a568fa7";
 
 let open = null;   // employee id with the form open
 
@@ -71,7 +71,7 @@ function devForm(m, meta) {
     <p class="muted small">${esc(t("v3.team.recommend_note"))}</p>
     <div class="fgrid">
       <label class="field span2"><span>${esc(t("v3.dev.action"))}</span><input id="d_action" class="input" maxlength="200" required></label>
-      <label class="field"><span>${esc(t("v3.dev.area"))}</span><select id="d_area" class="input">${options(meta.strength_options, "", (c) => t("dim." + c))}</select></label>
+      <label class="field"><span>${esc(t("v3.dev.area"))}</span><select id="d_area" class="input">${compOptions(meta, "")}</select></label>
       <label class="field"><span>${esc(t("v3.dev.target"))}</span><input id="d_date" type="date" class="input"></label>
     </div>
     <div class="actions"><button class="btn" type="submit">${esc(t("v3.save"))}</button><button type="button" class="btn-ghost" data-cancel>${esc(t("v3.cancel"))}</button></div></form>`;

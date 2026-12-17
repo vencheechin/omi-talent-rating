@@ -1,5 +1,5 @@
 // Small rendering helpers shared by all views.
-import { t } from "./i18n.js?v=ac7cea117050";
+import { t, has } from "./i18n.js?v=e42f8a568fa7";
 
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -142,3 +142,38 @@ export function combobox(root, { items, value, onChange, labelOf, subOf }) {
   }, 120));
   return { setValue(v) { value = v; } };
 }
+
+// Strength & Development Framework V2.0: label of a competency ID (M01…A06); older records keep their dim.* label
+export const compLabel = (c) => (!c ? "–" : has("comp." + c) ? t("comp." + c) : t("dim." + c));
+export const compGroupOf = (meta, c) => ((meta.competency_groups || []).find((g) => g.items.includes(c)) || {}).code || "";
+// Two-step picker: category, then only that category's competencies. The stored value is the competency ID.
+export function compPicker(id, value, meta, invalid) {
+  const g = compGroupOf(meta, value);
+  const groups = meta.competency_groups || [];
+  const items = (groups.find((x) => x.code === g) || { items: [] }).items;
+  return `<div class="comp-pick" data-comp="${id}">
+    <select class="input" data-comp-group="${id}" aria-label="${esc(t("comp.step1"))}"${invalid && !g ? ' aria-invalid="true"' : ""}>
+      <option value="">${esc(t("comp.step1"))}</option>
+      ${groups.map((x) => `<option value="${x.code}"${x.code === g ? " selected" : ""}>${esc(t("comp.group." + x.code))}</option>`).join("")}</select>
+    <select class="input" id="${id}" aria-label="${esc(t("comp.step2"))}"${g ? "" : " disabled"}${invalid ? ' aria-invalid="true"' : ""}>
+      <option value="">${esc(t(g ? "comp.step2" : "comp.step2_first"))}</option>
+      ${items.map((c) => `<option value="${c}"${c === value ? " selected" : ""}>${esc(t("comp." + c))}</option>`).join("")}</select></div>`;
+}
+// Wire a picker: changing the category refills the competency list; returns the chosen ID through onPick
+export function wireCompPicker(root, id, meta, onPick) {
+  const gSel = root.querySelector(`[data-comp-group="${id}"]`), cSel = root.querySelector("#" + id);
+  if (!gSel || !cSel) return;
+  gSel.addEventListener("change", () => {
+    const items = ((meta.competency_groups || []).find((x) => x.code === gSel.value) || { items: [] }).items;
+    cSel.innerHTML = `<option value="">${esc(t(gSel.value ? "comp.step2" : "comp.step2_first"))}</option>` +
+      items.map((c) => `<option value="${c}">${esc(t("comp." + c))}</option>`).join("");
+    cSel.disabled = !gSel.value;
+    gSel.removeAttribute("aria-invalid");
+    onPick("");
+    if (gSel.value) cSel.focus();
+  });
+  cSel.addEventListener("change", () => { cSel.removeAttribute("aria-invalid"); onPick(cSel.value); });
+}
+// Grouped <select> options (optgroups) for compact single selects (development plans)
+export const compOptions = (meta, value) => `<option value="">—</option>` + (meta.competency_groups || []).map((g) =>
+  `<optgroup label="${esc(t("comp.group." + g.code))}">${g.items.map((c) => `<option value="${c}"${c === value ? " selected" : ""}>${esc(t("comp." + c))}</option>`).join("")}</optgroup>`).join("");

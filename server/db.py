@@ -108,7 +108,7 @@ def load_reference_data(con):
         con.execute("INSERT OR REPLACE INTO rating_scale(code, value, seq) VALUES (?,?,?)", (code, value, i))
     for code in qn.REVIEWER_TYPES:
         con.execute("INSERT OR IGNORE INTO reviewer_types(code) VALUES (?)", (code,))
-    for i, code in enumerate(qn.STRENGTH_OPTIONS, 1):
+    for i, code in enumerate(qn.STRENGTH_OPTIONS + qn.ARCHIVED_STRENGTH_OPTIONS, 1):
         con.execute("INSERT OR REPLACE INTO strength_options(code, seq) VALUES (?,?)", (code, i))
     for code, rank, oic, am in qn.POSITIONS:
         con.execute("INSERT OR REPLACE INTO positions(code, rank, is_oic_or_above, is_area_manager) VALUES (?,?,?,?)",

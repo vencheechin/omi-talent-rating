@@ -1,7 +1,7 @@
 // Assessment list and single assessment report.
 import { t, has } from "../i18n.js";
 import { get, onSessionChange } from "../api.js";
-import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf, bandChip, fmtOr } from "../ui.js";
+import { esc, fmt, boxChip, levelChip, options, cycleLabel, nineBoxGrid, levelOf, bandChip, fmtOr, compLabel } from "../ui.js";
 import { growthPanel } from "./happiness.js";
 
 let filterCycle = "";
@@ -134,8 +134,8 @@ export async function renderReport(main, [id], ctx) {
       <section class="card"><h2>${esc(t("report.nine_box"))} ${boxChip(a.nine_box.box_code)}</h2>${nineBoxGrid(a.nine_box.box_code)}</section>
       <section class="card"><h2>${esc(t("report.culture"))}</h2>${cultureBars(a.culture)}</section>
       <section class="card">${roleStandard(a.role_standard && Object.assign({ _m: a.talent && a.talent.mindset, _p: a.talent && a.talent.passion }, a.role_standard))}${gateAndRisk(a.nine_box)}
-        <h3>${esc(t("form.biggest_strength"))}</h3><p>${esc(t("dim." + a.biggest_strength))}</p>
-        <h3>${esc(t("form.biggest_development"))}</h3><p>${esc(t("dim." + a.biggest_development))}</p>
+        <h3>${esc(t("form.biggest_strength"))}</h3><p>${esc(compLabel(a.biggest_strength))}</p>
+        <h3>${esc(t("form.biggest_development"))}</h3><p>${esc(compLabel(a.biggest_development))}</p>
         ${a.outstanding_example ? `<h3>${esc(t("form.outstanding_example"))}</h3><p class="quote">${esc(a.outstanding_example)}</p>` : ""}
         ${a.development_example ? `<h3>${esc(t("form.development_example"))}</h3><p class="quote">${esc(a.development_example)}</p>` : ""}
       </section>
