@@ -4,6 +4,7 @@ import { t } from "../i18n.js";
 import { get, post, put, del, onSessionChange } from "../api.js";
 import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, compLabel, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js";
 import { progressChip } from "./my.js";
+import { evidenceLine } from "./assessments.js";
 
 const F = {};                       // shared filters: cycle_id, outlet_id, department_id, country_code, position_code, reviewer_type
 let empQuery = { q: "", status: "ACTIVE" };
@@ -297,17 +298,18 @@ async function development(main, _id, ctx) {
     <div class="filters">
       <label>${esc(t("common.cycle"))}<select class="input" id="dc">${options(ctx.meta.cycles.map((c) => ({ value: c.id, label: cyc(c) })), F.dcycle || "")}</select></label>
       <label>${esc(t("v3.dev.approval"))}<select class="input" id="da">${options(["PROPOSED", "APPROVED", "REJECTED"], F.dapproval || "", (c) => t("v3.approval." + c))}</select></label>
-      <label>${esc(t("v3.dev.progress"))}<select class="input" id="dp">${options(["NOT_STARTED", "IN_PROGRESS", "DONE", "ON_HOLD"], F.dprogress || "", (c) => t("v3.progress." + c))}</select></label></div>
+      <label>${esc(t("v3.dev.progress"))}<select class="input" id="dp">${options(ctx.meta.dev_progress, F.dprogress || "", (c) => t("v3.progress." + c))}</select></label></div>
     <section class="card"><div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.employee_name"))}</th><th>${esc(t("common.cycle"))}</th>
-      <th>${esc(t("v3.dev.strength"))}</th><th>${esc(t("v3.dev.area"))}</th><th>${esc(t("v3.dev.action"))}</th><th>${esc(t("v3.dev.responsible"))}</th>
+      <th>${esc(t("v3.dev.strength"))}</th><th>${esc(t("v3.dev.area"))}</th><th>${esc(t("plan.q1"))}</th><th>${esc(t("v3.dev.action"))}</th><th>${esc(t("v3.dev.responsible"))}</th>
       <th>${esc(t("v3.dev.target"))}</th><th>${esc(t("v3.dev.progress"))}</th><th>${esc(t("v3.dev.approval"))}</th></tr></thead><tbody>
       ${list.map((p) => `<tr><td><a href="#/employee/${p.employee_id}">${esc(p.employee_name)}</a></td><td class="nowrap">${esc(cyc(p))}</td>
-        <td>${esc(compLabel(p.strength))}</td><td>${esc(compLabel(p.development_area))}</td>
-        <td>${esc(p.action)}${p.follow_up ? `<span class="sub">${esc(p.follow_up)}</span>` : ""}<span class="sub">${esc(t("v3.dev.changes", { n: p.changes }))}</span></td>
+        <td>${esc(compLabel(p.strength))}${p.value_outcome ? `<span class="sub">${esc(t("valout." + p.value_outcome))}</span>` : ""}</td><td>${esc(compLabel(p.development_area))}</td>
+        <td>${p.contribution_area ? esc(t("happy." + p.contribution_area)) + (p.contribution_component ? `<span class="sub">${esc(t(`happy.${p.contribution_area}.${p.contribution_component}`))}</span>` : "") : "–"}</td>
+        <td>${esc(p.action)}${p.verification ? `<span class="sub">${esc(t("verify.status"))}: ${esc(t("verify." + p.verification))}</span>` : ""}${p.follow_up ? `<span class="sub">${esc(p.follow_up)}</span>` : ""}<span class="sub">${esc(t("v3.dev.changes", { n: p.changes }))}</span></td>
         <td>${esc(p.responsible_name || "–")}</td><td class="nowrap">${esc(p.target_date || "–")}</td><td>${progressChip(p.progress)}</td>
         <td>${p.approval === "PROPOSED" && canM ? `<button class="btn-link" data-ap="${p.id}" data-v="APPROVED">${esc(t("v3.approve"))}</button>
           <button class="btn-link" data-ap="${p.id}" data-v="REJECTED">${esc(t("v3.reject"))}</button>` : esc(t("v3.approval." + p.approval))}</td></tr>`).join("")
-        || `<tr><td colspan="9" class="muted">${esc(t("common.none"))}</td></tr>`}</tbody></table></div></section>`;
+        || `<tr><td colspan="10" class="muted">${esc(t("common.none"))}</td></tr>`}</tbody></table></div></section>`;
   const redraw = () => development(main, _id, ctx);
   main.querySelector("#dc").onchange = (e) => { F.dcycle = e.target.value; redraw(); };
   main.querySelector("#da").onchange = (e) => { F.dapproval = e.target.value; redraw(); };
@@ -371,9 +373,12 @@ async function calibrate(main, eid, ctx) {
           ${d.talent.map((x) => `<tr><td>${esc(t("talent." + x.code))}</td>${["SELF", "MANAGER", "PEER", "DIRECT_REPORT"].map((g) =>
             `<td class="num">${fmt(((x.groups || {})[g] || {}).avg)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="muted">${esc(t("common.none"))}</p>`}
         <h3>${esc(t("v3.cal.evidence"))}</h3>
-        ${d.evidence.length ? `<ul class="ev-list">${d.evidence.map((x) => `<li><b>${esc(x.question_code)} = ${esc(x.rating_code)}</b> ${x.evidence_type ? " · " + esc(t("v3.ev." + x.evidence_type)) : ""}: ${esc(x.evidence_note || "")}</li>`).join("")}</ul>`
+        <p class="muted small">${esc(t("guide.human_review"))}</p>
+        ${d.evidence.length ? `<ul class="ev-list">${d.evidence.map((x) => `<li><b>${esc(x.question_code)} = ${esc(x.rating_code)}</b>
+          ${evidenceLine({ level: x.evidence_level, action: x.evidence_action, outcome: x.evidence_outcome, type: x.evidence_type, note: x.evidence_note })}</li>`).join("")}</ul>`
           : `<p class="muted">${esc(t("v3.cal.no_evidence"))}</p>`}
-        <h3>${esc(t("v3.conf.title"))} <small class="muted">${esc(t("v3.conf.provisional"))}</small></h3>
+        <h3>${esc(t("v3.conf.title"))}: ${conf.level ? esc(t("v3.conf." + conf.level)) : "–"} <small class="muted">${esc(t("v3.conf.provisional"))}</small></h3>
+        ${conf.needs_review ? `<p class="warn-text small">${esc(t("v3.conf.review"))}</p>` : ""}
         <ul class="plain">${Object.entries(conf.factors || {}).map(([k, v]) => `<li>${esc(t("v3.conf.f." + k))}: <b>${v == null ? "–" : Math.round(v * 100) + "%"}</b></li>`).join("")}</ul>
       </section>
       <section class="card"><h2>${esc(t("v3.cal.decide"))}</h2>

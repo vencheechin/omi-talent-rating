@@ -1,8 +1,8 @@
 // Personal Happiness Dashboard (Section 3.0 data). Separate from talent dashboards.
-import { t } from "../i18n.js?v=cbf60979863d";
-import { get, onSessionChange } from "../api.js?v=cbf60979863d";
-import { esc, fmt, options, cycleLabel } from "../ui.js?v=cbf60979863d";
-import { lineChart, heat, heatLegend } from "../charts.js?v=cbf60979863d";
+import { t } from "../i18n.js?v=ae94c159d58f";
+import { get, onSessionChange } from "../api.js?v=ae94c159d58f";
+import { esc, fmt, options, cycleLabel } from "../ui.js?v=ae94c159d58f";
+import { lineChart, heat, heatLegend } from "../charts.js?v=ae94c159d58f";
 
 const TABS = ["heatmap", "trend", "interest", "mastery"];
 const st = { cycle: null, by: "department", grain: "Q", f: { outlet_id: "", department_id: "", position_code: "", country_code: "" } };
@@ -135,26 +135,39 @@ export function growthPanel(g, visible) {
   if (!g) return `<section class="card growth-card"><h2>${esc(t("pg.title"))}</h2><p class="muted">${esc(t("pg.none"))}</p></section>`;
   const W = ["TIME", "RELATIONSHIP", "PHYSICAL", "MENTAL", "MONEY"];
   const hist = g.history || [];
+  const sm = g.summary;
+  const na = `<span class="muted">${esc(t("h.not_answered"))}</span>`;
+  const lv = (c) => c ? `<span class="chip tone-${LEVEL_TONE[c]}">${esc(t("glevel." + c))}</span>` : "–";
+  const det = g.skill_detail || {};
   return `<section class="card growth-card"><h2>${esc(t("pg.title"))}</h2>
     <p class="muted small">${esc(t("pg.from", { cycle: `${g.year} ${t("period." + g.period)}` }))} · ${esc(t("hd.private"))}</p>
+    ${sm && sm.answered ? `<div class="h-summary"><b>${esc(t("h.summary"))}</b>
+      <span>${esc(t("h.summary.avg", { n: sm.answered }))}: <b>${sm.average.toFixed(1)}</b></span>
+      ${sm.target_average != null ? `<span>${esc(t("h.summary.target"))}: <b>${sm.target_average.toFixed(1)}</b></span>` : ""}
+      <small class="muted">${esc(t("h.summary.note"))}</small></div>` : ""}
     <div class="grid2">
       <div><h3>${esc(t("h.part1"))}</h3><div class="tscroll"><table class="tbl"><thead><tr><th></th><th class="num">${esc(t("h.satisfaction"))}</th>
-        <th>${esc(t("h.progress"))}</th><th>${esc(t("h.priority"))}</th></tr></thead><tbody>
+        <th class="num">${esc(t("h.target"))}</th><th>${esc(t("h.progress"))}</th><th>${esc(t("h.priority"))}</th></tr></thead><tbody>
         ${W.map((w) => { const r = g.wealth[w] || {}; return `<tr><td>${esc(t("wealth." + w))}</td>
-          <td class="num"><span class="sat sat-${r.satisfaction}">${r.satisfaction ?? "–"}</span></td>
+          <td class="num">${r.satisfaction != null ? `<span class="sat sat-${r.satisfaction}">${r.satisfaction}</span>` : na}</td>
+          <td class="num">${r.target != null ? `<span class="sat sat-${r.target}">${r.target}</span>` : "–"}</td>
           <td class="${/IMPROVED/.test(r.progress) ? "up" : /WORSE/.test(r.progress) ? "down" : ""}">${r.progress ? esc(t("prog." + r.progress)) : "–"}</td>
           <td>${r.priority ? esc(t("prio." + r.priority)) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
         ${hist.length > 1 ? `<h3>${esc(t("pg.wealth_history"))}</h3>` + lineChart(W.map((w) => ({ key: w, label: t("wealth." + w), values: hist.map((h) => h.wealth[w] ?? null) })),
           hist.map((h) => h.bucket), { min: 1, max: 5, refLines: [], height: 200 }) : ""}
       </div>
       <div><h3>${esc(t("h.part2"))}</h3>
-        <dl class="dl"><dt>${esc(t("h.core_skill").replace(/[?？]$/, ""))}</dt><dd><b>${esc(t("skill." + g.core_skill))}</b></dd>
-          <dt>${esc(t("pg.level"))}</dt><dd><span class="chip tone-${LEVEL_TONE[g.current_level]}">${esc(t("glevel." + g.current_level))}</span> →
-            <span class="chip tone-${LEVEL_TONE[g.target_level]}">${esc(t("glevel." + g.target_level))}</span></dd>
-          <dt>${esc(t("h.skills"))}</dt><dd>${g.skills.map((s) => `<span class="tag">${esc(t("skill." + s))}</span>`).join(" ") || "–"}</dd></dl>
+        <h4 class="dim-h">${esc(t("h.part2.master"))}</h4>
+        <dl class="dl"><dt>${esc(t("h.core_skill"))}</dt><dd><b>${g.core_skill ? esc(t("skill." + g.core_skill)) : "–"}</b></dd>
+          <dt>${esc(t("pg.level"))}</dt><dd>${lv(g.current_level)} → ${lv(g.target_level)}</dd>
+          <dt>${esc(t("h.core_progress"))}</dt><dd>${g.core_progress ? esc(t("v3.progress." + g.core_progress)) : "–"}</dd></dl>
+        <h4 class="dim-h">${esc(t("h.part2.many"))}</h4>
+        ${g.skills.length ? `<table class="tbl tbl-tight"><tbody>${g.skills.map((s) => { const d = det[s] || {};
+          return `<tr><td>${esc(t("skill." + s))}</td><td>${lv(d.current_level)} → ${lv(d.target_level)}</td>
+            <td>${d.progress ? esc(t("v3.progress." + d.progress)) : "–"}</td></tr>`; }).join("")}</tbody></table>` : "<p>–</p>"}
         <h3>${esc(t("pg.priorities"))}</h3>
-        <dl class="dl"><dt>${esc(t("h.priority_wealth"))}</dt><dd><b>${esc(t("wealth." + g.priority_wealth))}</b></dd>
-          <dt>${esc(t("h.priority_skill"))}</dt><dd><b>${esc(t("skill." + g.priority_skill))}</b></dd></dl>
+        <dl class="dl"><dt>${esc(t("h.priority_wealth"))}</dt><dd><b>${g.priority_wealth ? esc(t("wealth." + g.priority_wealth)) : "–"}</b></dd>
+          <dt>${esc(t("h.priority_skill"))}</dt><dd><b>${g.priority_skill ? esc(t("skill." + g.priority_skill)) : "–"}</b></dd></dl>
       </div>
     </div></section>`;
 }

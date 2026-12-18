@@ -1,8 +1,8 @@
 // Employee Portal (V3.0 section 4): My Dashboard, My History, My Happiness (confidential).
-import { t } from "../i18n.js?v=cbf60979863d";
-import { get, put } from "../api.js?v=cbf60979863d";
-import { esc, fmt, boxChip, levelChip, levelOf, bandChip, compLabel, toast, errMsg, posLabel } from "../ui.js?v=cbf60979863d";
-import { growthPanel } from "./happiness.js?v=cbf60979863d";
+import { t } from "../i18n.js?v=ae94c159d58f";
+import { get, put } from "../api.js?v=ae94c159d58f";
+import { esc, fmt, boxChip, levelChip, levelOf, bandChip, compLabel, toast, errMsg, posLabel } from "../ui.js?v=ae94c159d58f";
+import { growthPanel } from "./happiness.js?v=ae94c159d58f";
 
 const cyc = (r) => `${r.year} ${t("period." + r.period)}`;
 
@@ -45,10 +45,12 @@ export async function renderMyDashboard(main, _a, ctx) {
           : `<p class="muted">${esc(t("v3.me.no_results"))}</p>`}</section>
     </div>
     <section class="card"><h2>${esc(t("v3.me.dev"))}</h2>
-      ${d.development.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("v3.dev.action"))}</th><th>${esc(t("v3.dev.area"))}</th>
+      ${d.development.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("v3.dev.action"))}</th><th>${esc(t("v3.dev.area"))}</th><th>${esc(t("plan.q1"))}</th>
         <th>${esc(t("v3.dev.responsible"))}</th><th>${esc(t("v3.dev.target"))}</th><th>${esc(t("v3.dev.progress"))}</th></tr></thead><tbody>
         ${d.development.map((p) => `<tr><td>${esc(p.action)}${p.follow_up ? `<span class="sub">${esc(p.follow_up)}</span>` : ""}</td>
-          <td>${p.development_area ? esc(compLabel(p.development_area)) : "–"}</td><td>${esc(p.responsible_name || "–")}</td>
+          <td>${p.development_area ? esc(compLabel(p.development_area)) : "–"}</td>
+          <td>${p.contribution_area ? esc(t("happy." + p.contribution_area)) + (p.contribution_component ? `<span class="sub">${esc(t(`happy.${p.contribution_area}.${p.contribution_component}`))}</span>` : "") : "–"}</td>
+          <td>${esc(p.responsible_name || "–")}</td>
           <td class="nowrap">${esc(p.target_date || "–")}</td><td>${progressChip(p.progress)}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="muted">${esc(t("v3.me.no_dev"))}</p>`}</section>`;
   bindPassword(main, ctx);

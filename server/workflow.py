@@ -9,6 +9,7 @@ import json
 import access
 import assessments
 import audit
+import growth
 import orgchart
 import perms
 import questionnaire as qn
@@ -80,10 +81,37 @@ def task_view(con, a):
     out["sections"] = [{"code": c, "layer": "2.0" if c.startswith("ROLE_") else "1.0", "questions": qn.QUESTIONS[c]}
                        for c in qn.sections_for(a["position_code"], a["job_title"])]
     out["growth"] = a["reviewer_type"] == "SELF"     # 3.0 Personal Happiness & Growth: Self only
+    out["role_focus"] = qn.role_focus(a["position_code"], a["job_title"])   # V3.2 4: guidance only
+    # V3.2 6: the manager sees the previous development priorities to verify (approved plans of earlier cycles)
+    out["previous_plans"] = previous_plans(con, a["employee_id"], a["cycle_id"]) if a["reviewer_type"] == "MANAGER" else []
     d = one(con, "SELECT payload_json, updated_at FROM assessment_drafts WHERE reviewer_id = ?", (a["id"],))
     out["draft"] = json.loads(d["payload_json"]) if d else None
     out["draft_saved_at"] = d["updated_at"] if d else None
     return out
+
+
+def competency_score(con, assessment_id, comp):
+    """Average of the items behind a competency (N/O excluded) in one assessment. A display aid only."""
+    items = qn.COMPETENCY_ITEMS.get(comp or "")
+    if not items or not assessment_id:
+        return None
+    r = one(con, "SELECT AVG(rating_value) AS v FROM responses WHERE assessment_id = ? AND rating_value IS NOT NULL "
+                 "AND question_code IN (%s)" % ",".join("?" * len(items)), [assessment_id] + items)
+    return round(r["v"], 2) if r and r["v"] is not None else None
+
+
+def previous_plans(con, eid, cycle_id):
+    plans = rows(con, """SELECT p.id, p.cycle_id, c.year, c.period, p.development_area, p.action, p.progress, p.follow_up,
+                         p.contribution_area, p.contribution_component, p.verification, p.verification_note,
+                         p.verified_cycle_id, p.target_date
+                         FROM development_plans p JOIN review_cycles c ON c.id = p.cycle_id
+                         WHERE p.employee_id = ? AND p.cycle_id <> ? AND p.approval = 'APPROVED'
+                         ORDER BY c.start_date DESC, p.id DESC LIMIT 3""", (eid, cycle_id))
+    for p in plans:
+        off = one(con, "SELECT assessment_id FROM v_official_results WHERE cycle_id = ? AND employee_id = ?", (p["cycle_id"], eid))
+        p["previous_score"] = competency_score(con, off and off["assessment_id"], p["development_area"])
+        p["items"] = qn.COMPETENCY_ITEMS.get(p["development_area"] or "", [])
+    return plans
 
 
 @route("GET", "/api/my/tasks")
@@ -110,7 +138,8 @@ def save_draft(con, user, q, body, args):
     a = _mine(con, user, int(args["id"]))
     _open(a)
     keep = {k: body.get(k) for k in ("answers", "evidence", "growth", "biggest_strength", "biggest_development",
-                                      "outstanding_example", "development_example") if body.get(k) is not None}
+                                      "outstanding_example", "development_example", "value_outcome", "value_evidence")
+            if body.get(k) is not None}
     raw = json.dumps(keep, ensure_ascii=False)
     if len(raw) > 60000:
         raise HttpError(400, "too_large")
@@ -129,7 +158,7 @@ def submit_task(con, user, q, body, args):
     if a["reviewer_type"] not in ("SELF", "PEER") and a["reviewer_type"] not in access.allowed_reviewer_types(con, user, emp):
         raise HttpError(403, "reviewer_type_not_allowed")   # e.g. reporting line changed after assignment
     payload = {k: body.get(k) for k in ("answers", "evidence", "growth", "biggest_strength", "biggest_development",
-                                        "outstanding_example", "development_example")}
+                                        "outstanding_example", "development_example", "value_outcome", "value_evidence")}
     payload.update({"employee_id": emp["id"], "outlet_id": emp["outlet_id"], "department_id": emp["department_id"],
                     "position_code": emp["position_code"], "reviewer_type": a["reviewer_type"],
                     "year": a["year"], "period": a["period"]})
@@ -257,13 +286,39 @@ def my_team(con, user, q, body, args):
         if m["latest"]:
             m["latest"]["final_box"] = final_box(con, m["latest"]["cycle_id"], m["id"])
             m["latest"]["proposed_box"] = proposed_box(con, m["latest"]["cycle_id"], m["id"])
-        m["plans"] = rows(con, """SELECT id, action, development_area, progress, approval, target_date, follow_up
+        m["plans"] = rows(con, """SELECT id, action, strength, development_area, progress, approval, target_date, follow_up,
+                                  contribution_area, contribution_component, value_outcome, verification
                                   FROM development_plans WHERE employee_id = ? ORDER BY id DESC""", (m["id"],))
     return {"members": members}
 
 
 # ================================================================ development plans
-PROGRESS = ["NOT_STARTED", "IN_PROGRESS", "DONE", "ON_HOLD"]
+PROGRESS = growth.DEV_PROGRESS          # 未开始 / 进行中 / 已完成 / 需要进一步改善 (ON_HOLD: older plans only)
+VERIFICATION = ["NOT_STARTED", "NO_IMPROVEMENT", "PARTIAL", "ACHIEVED", "SUSTAINED"]
+
+
+def _plan_fields(body, errs):
+    """V3.1 Three Happiness contribution + value-creation outcome. Never used by any score."""
+    out = {}
+    area, comp = body.get("contribution_area") or None, body.get("contribution_component") or None
+    if area and area not in growth.HAPPINESS_COMPONENTS:
+        errs["contribution_area"] = "invalid"
+    elif comp and (not area or comp not in growth.HAPPINESS_COMPONENTS[area]):
+        errs["contribution_component"] = "invalid"
+    out["contribution_area"], out["contribution_component"] = area, comp
+    vo = body.get("value_outcome") or None
+    if vo and vo not in qn.VALUE_OUTCOMES:
+        errs["value_outcome"] = "invalid"
+    ve = (body.get("value_evidence") or "").strip()
+    if len(ve) > 200:
+        errs["value_evidence"] = "too_long"
+    strength_p05 = body.get("strength") == "P05"
+    out["value_outcome"] = vo if strength_p05 else None
+    out["value_evidence"] = (ve or None) if strength_p05 else None
+    if body.get("progress") and body["progress"] not in PROGRESS:
+        errs["progress"] = "invalid"
+    out["progress"] = body.get("progress") or "NOT_STARTED"
+    return out
 
 
 def _plan_snapshot(con, pid, user_id):
@@ -290,14 +345,18 @@ def add_plan(con, user, q, body, args):
     cycle = int(body.get("cycle_id") or 0)
     if not one(con, "SELECT id FROM review_cycles WHERE id = ?", (cycle,)):
         errs["cycle_id"] = "required"
+    extra = _plan_fields(body, errs)
     if errs:
         raise HttpError(400, "validation", {"errors": errs})
     pid = con.execute("""INSERT INTO development_plans(employee_id, cycle_id, strength, development_area, action,
-                         responsible_employee_id, target_date, progress, approval, created_by, updated_at)
-                         VALUES (?,?,?,?,?,?,?,'NOT_STARTED',?,?,?)""",
+                         responsible_employee_id, target_date, progress, approval, created_by, updated_at,
+                         contribution_area, contribution_component, value_outcome, value_evidence)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                       (eid, cycle, body.get("strength") or None, body.get("development_area") or None, action,
                        int(body.get("responsible_employee_id") or user["employee_id"]), body.get("target_date") or None,
-                       "APPROVED" if admin else "PROPOSED", user["id"], now())).lastrowid
+                       extra["progress"], "APPROVED" if admin else "PROPOSED", user["id"], now(),
+                       extra["contribution_area"], extra["contribution_component"], extra["value_outcome"],
+                       extra["value_evidence"])).lastrowid
     _plan_snapshot(con, pid, user["id"])
     audit.log(con, user["id"], "DEVELOPMENT_UPDATED", "development_plan", pid, {"created": True})
     con.commit()
@@ -330,12 +389,21 @@ def update_plan(con, user, q, body, args):
         if not admin or body["approval"] not in ("APPROVED", "REJECTED"):
             raise HttpError(403, "forbidden")
         sets.append("approval = ?"); vals.append(body["approval"])
+    if "verification" in body:   # V3.2 6: manager / HQ judgement at the next cycle; history kept in snapshots
+        if not (admin or mgr):
+            raise HttpError(403, "forbidden")
+        v = body["verification"] or None
+        note = (body.get("verification_note") or "").strip()
+        if (v and v not in VERIFICATION) or len(note) > 200:
+            raise HttpError(400, "validation", {"errors": {"verification": "invalid"}})
+        sets += ["verification = ?", "verification_note = ?", "verified_cycle_id = ?", "verified_by = ?"]
+        vals += [v, note or None, int(body.get("verified_cycle_id") or 0) or None, user["id"]]
     if not sets:
         return {"ok": True}
     con.execute("UPDATE development_plans SET %s, updated_at = ? WHERE id = ?" % ", ".join(sets), vals + [now(), p["id"]])
     _plan_snapshot(con, p["id"], user["id"])
     audit.log(con, user["id"], "DEVELOPMENT_UPDATED", "development_plan", p["id"],
-              {k: body[k] for k in ("progress", "follow_up", "approval") if k in body})
+              {k: body[k] for k in ("progress", "follow_up", "approval", "verification", "verification_note") if k in body})
     con.commit()
     return {"ok": True}
 
@@ -430,8 +498,11 @@ def calibration_case(con, cycle_id, eid, viewer_employee_id):
                              WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED'
                              ORDER BY a.id""", (eid, cycle_id))
     ids = [o["id"] for o in originals]
-    evidence = rows(con, """SELECT x.assessment_id, x.question_code, x.rating_code, x.evidence_type, x.evidence_note
-                            FROM responses x WHERE (x.evidence_type IS NOT NULL OR x.evidence_note IS NOT NULL) AND x.assessment_id IN (%s)
+    evidence = rows(con, """SELECT x.assessment_id, x.question_code, x.rating_code, x.evidence_type, x.evidence_note,
+                            x.evidence_level, x.evidence_action, x.evidence_outcome
+                            FROM responses x WHERE (x.evidence_type IS NOT NULL OR x.evidence_note IS NOT NULL
+                              OR x.evidence_level IS NOT NULL OR x.evidence_action IS NOT NULL OR x.evidence_outcome IS NOT NULL)
+                            AND x.assessment_id IN (%s)
                             ORDER BY x.assessment_id, x.question_code""" % (",".join("?" * len(ids)) or "NULL"), ids)
     for o in originals:   # calibration panels see reviewer names except anonymous groups
         if o["reviewer_type"] in anon:
@@ -453,31 +524,39 @@ def calibration_case(con, cycle_id, eid, viewer_employee_id):
             "core_dev_item": {"code": scoring.CORE_DEV_ITEM, "min": scoring.CORE_MIN_DEV_ITEM}}
 
 
-# ================================================================ confidence (V3.0 6.3) — PROVISIONAL
-# Method (to be approved by HQ): five factors, each 0–1, averaged:
-#   completeness   share of questions rated (not N/O) in the official manager assessment
-#   observability  share of rater groups (self / manager / peer / direct report) that submitted
-#   evidence       share of 1 and 5 ratings (all raters) that carry structured evidence
-#   agreement      manager vs other groups alignment (three_sixty pairwise), if any comparison exists
-#   calibration    1 when a final calibrated decision exists, else 0.5
-# High ≥ 0.75, Medium ≥ 0.5, otherwise Low. The label always says "provisional" until approved.
-CONF_HIGH, CONF_MED = 0.75, 0.5
+# ================================================================ assessment confidence (V3.0 6.3, V3.2 5) — PROVISIONAL
+# 评估可信程度. Not an accuracy percentage. Until HQ approves a method, the indicators are shown and the
+# overall level is labelled provisional. Indicators (each 0-1):
+#   completeness        observable questions answered (not N/O) in the official manager assessment
+#   evidence            share of 1 and 5 ratings (all raters) that carry any evidence field
+#   direct_observation  share of evidenced items whose source is Direct Observation (None when no evidence)
+#   observability       rater groups (self / manager / peer / direct report) that submitted
+#   agreement           manager vs other 360 groups alignment, if any comparison exists
+#   calibration         1 when a final calibrated decision exists, else 0.5
+# High >= 0.75, Medium >= 0.5, else Low. INSUFFICIENT: no official assessment or under half the questions rated.
+# Low / Insufficient are flagged for more evidence or management review. Never changes the Nine-Box.
+CONF_HIGH, CONF_MED, CONF_MIN_COMPLETE = 0.75, 0.5, 0.5
+_EVIDENCED = """(x.evidence_type IS NOT NULL OR x.evidence_note IS NOT NULL OR x.evidence_level IS NOT NULL
+                 OR x.evidence_action IS NOT NULL OR x.evidence_outcome IS NOT NULL)"""
 
 
 def confidence(con, cycle_id, eid):
     off = one(con, "SELECT assessment_id FROM v_official_results WHERE cycle_id = ? AND employee_id = ?", (cycle_id, eid))
     if not off:
-        return {"level": None, "provisional": True, "factors": {}}
+        return {"level": "INSUFFICIENT", "provisional": True, "factors": {}, "needs_review": True}
     resp = rows(con, "SELECT rating_code FROM responses WHERE assessment_id = ?", (off["assessment_id"],))
     completeness = sum(r["rating_code"] != "NO" for r in resp) / len(resp) if resp else 0
     groups = {r["reviewer_type"] for r in rows(con, """SELECT DISTINCT reviewer_type FROM assessments
               WHERE employee_id = ? AND cycle_id = ? AND status = 'SUBMITTED' AND superseded_by IS NULL""", (eid, cycle_id))}
     observability = len(groups) / 4
-    ex = one(con, """SELECT COUNT(*) AS n, SUM(x.evidence_type IS NOT NULL) AS ev FROM responses x
-                     JOIN assessments a ON a.id = x.assessment_id
-                     WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED' AND a.superseded_by IS NULL
-                     AND x.rating_code IN ('1','5')""", (eid, cycle_id))
+    live = """JOIN assessments a ON a.id = x.assessment_id
+              WHERE a.employee_id = ? AND a.cycle_id = ? AND a.status = 'SUBMITTED' AND a.superseded_by IS NULL"""
+    ex = one(con, "SELECT COUNT(*) AS n, SUM(%s) AS ev FROM responses x %s AND x.rating_code IN ('1','5')" % (_EVIDENCED, live),
+             (eid, cycle_id))
     evidence = (ex["ev"] or 0) / ex["n"] if ex["n"] else 1.0
+    do = one(con, "SELECT SUM(%s) AS n, SUM(x.evidence_type = 'DIRECT_OBSERVATION') AS d FROM responses x %s" % (_EVIDENCED, live),
+             (eid, cycle_id))
+    direct = (do["d"] or 0) / do["n"] if do["n"] else None
     agreement = None
     try:
         rep = three_sixty.build_report(con, eid, cycle_id, None)
@@ -487,10 +566,12 @@ def confidence(con, cycle_id, eid):
     except Exception:   # pragma: no cover - confidence must never break a page
         agreement = None
     calibration = 1.0 if final_box(con, cycle_id, eid) else 0.5
-    f = {"completeness": round(completeness, 2), "observability": round(observability, 2),
-         "evidence": round(evidence, 2), "agreement": None if agreement is None else round(agreement, 2),
-         "calibration": calibration}
+    f = {"completeness": round(completeness, 2), "evidence": round(evidence, 2),
+         "direct_observation": None if direct is None else round(direct, 2), "observability": round(observability, 2),
+         "agreement": None if agreement is None else round(agreement, 2), "calibration": calibration}
+    if completeness < CONF_MIN_COMPLETE:
+        return {"level": "INSUFFICIENT", "provisional": True, "factors": f, "needs_review": True}
     vals = [v for v in f.values() if v is not None]
     score = sum(vals) / len(vals)
-    return {"level": "HIGH" if score >= CONF_HIGH else "MEDIUM" if score >= CONF_MED else "LOW",
-            "score": round(score, 2), "provisional": True, "factors": f}
+    lvl = "HIGH" if score >= CONF_HIGH else "MEDIUM" if score >= CONF_MED else "LOW"
+    return {"level": lvl, "provisional": True, "factors": f, "needs_review": lvl == "LOW"}

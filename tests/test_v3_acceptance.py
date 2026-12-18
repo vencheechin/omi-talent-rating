@@ -122,8 +122,8 @@ class V3(unittest.TestCase):
         body = self.answer(task)
         self.ok(emp, "PUT", "/api/my/tasks/%d/draft" % task["id"], {"answers": {"M1": "4"}})
         self.assertEqual(self.ok(emp, "GET", "/api/my/tasks/%d" % task["id"])["draft"]["answers"], {"M1": "4"})
-        st, d = self.call(emp, "POST", "/api/my/tasks/%d/submit" % task["id"], dict(body, growth=None))
-        self.assertEqual(st, 400)                                    # 3.0 required on Self
+        self.assertEqual(self.call(emp, "POST", "/api/my/tasks/%d/submit" % task["id"],
+                                   dict(body, growth={"core_skill": "NOPE"}))[0], 400)   # 3.0 answers must be valid (but are voluntary)
         aid = self.ok(emp, "POST", "/api/my/tasks/%d/submit" % task["id"], body)["id"]
         self.assertIsNotNone(db.one(self.con, "SELECT 1 FROM growth_profiles WHERE assessment_id = ?", (aid,)))
         self.assertEqual(self.call(emp, "POST", "/api/my/tasks/%d/submit" % task["id"], body)[0], 409)   # read-only
@@ -149,8 +149,9 @@ class V3(unittest.TestCase):
         del body["evidence"]["P1"]
         aid = self.ok(mgr, "POST", "/api/my/tasks/%d/submit" % task["id"], body)["id"]
         a = self.ok(self.acct["SUPER_ADMIN"], "GET", "/api/assessments/%d" % aid)
-        self.assertEqual(a["evidence"]["M1"], {"type": "KPI_RECORD", "note": "Monthly KPI sheet"})
-        self.assertEqual(a["evidence"]["A2"], {"type": None, "note": "Rostered 6 days"})
+        none = {"level": None, "action": None, "outcome": None}
+        self.assertEqual(a["evidence"]["M1"], dict(none, type="KPI_RECORD", note="Monthly KPI sheet"))
+        self.assertEqual(a["evidence"]["A2"], dict(none, type=None, note="Rostered 6 days"))
         self.assertEqual(a["communication"]["score"], 3.0)
         self.assertFalse(a["communication"]["risk"])
         self.assertEqual(db.one(self.con, "SELECT questionnaire_version AS v FROM assessments WHERE id = ?", (aid,))["v"],

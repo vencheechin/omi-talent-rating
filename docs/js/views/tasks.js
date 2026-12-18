@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t, has } from "../i18n.js?v=cbf60979863d";
-import { get, put, post, onSessionChange } from "../api.js?v=cbf60979863d";
-import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=cbf60979863d";
-import { taskCard } from "./my.js?v=cbf60979863d";
+import { t, has } from "../i18n.js?v=ae94c159d58f";
+import { get, put, post, onSessionChange } from "../api.js?v=ae94c159d58f";
+import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=ae94c159d58f";
+import { taskCard } from "./my.js?v=ae94c159d58f";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
@@ -54,6 +54,7 @@ export async function renderWizard(main, [id], ctx) {
     st = { task, step: 0, answers: d.answers || {}, evidence: d.evidence || {}, growth: d.growth || blankGrowth(),
       biggest_strength: d.biggest_strength || "", biggest_development: d.biggest_development || "",
       outstanding_example: d.outstanding_example || "", development_example: d.development_example || "",
+      value_outcome: d.value_outcome || "", value_evidence: d.value_evidence || "",
       errors: {}, saving: false, savedAt: task.draft_saved_at, help: false };
   }
   draw(main, ctx);
@@ -101,7 +102,9 @@ function body(cur, ctx) {
         <dt>${esc(t("common.cycle"))}</dt><dd>${esc(cyc(task))} · ${esc(t("v3.task.due", { date: task.end_date }))}</dd></dl>
       ${task.reviewer_type !== "SELF" ? `<p class="anon-note ${anon ? "anon" : "named"}">${esc(t(anon ? "form.anon_yes" : "form.anon_no"))}</p>` : ""}
       ${task.reopen_reason ? `<p class="warn-text">${esc(t("v3.task.reopened", { reason: task.reopen_reason }))}</p>` : ""}
+      ${roleFocus(task)}
       <h3>${esc(t("v3.wiz.scale"))}</h3>${scaleGuide()}
+      <div class="brs-box"><b>${esc(t("brs.title"))}</b><p class="small">${esc(t("brs.principle"))}</p><p class="muted small">${esc(t("brs.note"))}</p></div>
       <p class="muted">${esc(t("v3.wiz.evidence_rule"))}</p>
       <p class="muted">${esc(t("v3.wiz.no_result"))}</p></section>`;
   }
@@ -118,7 +121,7 @@ function body(cur, ctx) {
       ${secs.map((s, i) => `<fieldset class="sec sec-${s.code.toLowerCase()}">
         <legend class="sec-title">${cur === "l1" ? `1.${i + 1}` : "2.1"} ${esc(t("section." + s.code))}</legend>
         ${s.code === "COMMUNICATION" ? `<p class="muted sec-note">${esc(t("section.COMMUNICATION.note"))}</p>` : ""}
-        ${cur === "l2" ? `<p class="cond">${esc(t("form.shown_role", { role: t("roleset." + task.role_set) }))}</p>` : ""}
+        ${cur === "l2" ? `<p class="cond">${esc(t("form.shown_role", { role: t("roleset." + task.role_set) }))}</p>${roleFocus(task)}` : ""}
         ${s.questions.map((q) => {
           const dim = (meta.culture_items || []).find((d) => d.items[0] === q);
           return (dim ? `<h4 class="dim-h">${esc(t("dim." + dim.code))} <small>${dim.items.join(", ")}</small></h4>` : "") + question(q, meta);
@@ -138,14 +141,62 @@ function body(cur, ctx) {
         ${missing ? `<span class="warn-text">${esc(t("v3.wiz.review_missing", { n: missing }))}</span>` : ""}</p>
       <ul class="rcount">${["5", "4", "3", "2", "1", "NO"].map((c) => `<li><b class="rb-key rb-${c}">${c === "NO" ? "N/O" : c}</b> ${count(c)}</li>`).join("")}</ul>
       <p class="muted small">${esc(t("v3.wiz.no_result"))}</p>
+      ${prevPlans(meta)}
       <div class="fgrid fgrid-2 comp-grid">${strength("biggest_strength", t("form.biggest_strength"))}${strength("biggest_development", t("form.biggest_development"))}</div>
+      <div class="value-out" id="valout"${st.biggest_strength === "P05" ? "" : " hidden"}>
+        <label class="field"><span>${esc(t("valout.q"))}</span><select class="input" id="value_outcome">${options(meta.value_outcomes || [], st.value_outcome, (c) => t("valout." + c))}</select></label>
+        <label class="field"><span>${esc(t("valout.evidence"))} <small class="muted">(${esc(t("form.optional"))})</small></span>
+          <input class="input" id="value_evidence" maxlength="${meta.text_max}" value="${esc(st.value_evidence)}"></label>
+        <p class="muted small">${esc(t("valout.claim"))}</p></div>
       ${text("outstanding_example", t("form.outstanding_example"))}${text("development_example", t("form.development_example"))}
       <p class="note">${esc(t("v3.wiz.final"))}</p></section>`;
 }
 
+// V3.2 6: the previous development priorities, shown to the manager at the next cycle to verify the result
+function competencyNow(items) {
+  const v = items.map((q) => Number(st.answers[q])).filter((x) => x >= 1 && x <= 5);
+  return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : "–";
+}
+function prevPlans(meta) {
+  const plans = st.task.previous_plans || [];
+  if (!plans.length) return "";
+  return `<section class="prev-plans"><h3>${esc(t("verify.title"))}</h3><p class="muted small">${esc(t("verify.not_proof"))}</p>
+    ${plans.map((p) => `<div class="prev-plan" data-plan="${p.id}">
+      <p><b>${esc(compLabelT(p.development_area))}</b> <small class="muted">${esc(p.year + " " + t("period." + p.period))}</small>
+        ${p.contribution_area ? `<span class="chip tone-n1">${esc(t("happy." + p.contribution_area))}${p.contribution_component ? " · " + esc(t(`happy.${p.contribution_area}.${p.contribution_component}`)) : ""}</span>` : ""}</p>
+      <dl class="dl dl-tight"><dt>${esc(t("verify.prev_score"))}</dt><dd>${p.previous_score != null ? p.previous_score.toFixed(2) : "–"}</dd>
+        <dt>${esc(t("verify.cur_score"))}</dt><dd>${p.items.length ? competencyNow(p.items) : "–"}</dd>
+        <dt>${esc(t("verify.action"))}</dt><dd>${esc(p.action)}</dd>
+        <dt>${esc(t("verify.progress"))}</dt><dd>${esc(t("v3.progress." + p.progress))}</dd>
+        ${p.follow_up ? `<dt>${esc(t("verify.evidence"))}</dt><dd>${esc(p.follow_up)}</dd>` : ""}</dl>
+      <label class="field"><span>${esc(t("verify.q"))}</span>
+        <select class="input" data-verify="${p.id}">${options(meta.dev_verification || [], p.verification, (c) => t("verify." + c))}</select></label>
+      <input class="input" data-verify-note="${p.id}" maxlength="200" value="${esc(p.verification_note || "")}" placeholder="${esc(t("verify.note_ph"))}">
+    </div>`).join("")}</section>`;
+}
+const compLabelT = (c) => (!c ? "–" : has("comp." + c) ? t("comp." + c) : t("dim." + c));
+
 function scaleGuide() {
   return `<ol class="how-scale">${["5", "4", "3", "2", "1", "NO"].map((c) => `<li><b class="rb-key rb-${c}">${c === "NO" ? "N/O" : c}</b>
     ${esc(t("rating." + c).replace(/^[^—]*—\s*/, ""))}</li>`).join("")}</ol>`;
+}
+
+const EV_KEYS = ["level", "action", "outcome", "type"];
+const hasEv = (ev) => !!(ev && (EV_KEYS.some((k) => ev[k]) || (ev.note || "").trim()));
+
+function evidencePanel(q, meta, ev, evErr, open) {
+  const F = meta.evidence_fields || {};
+  const lab = { level: "evlevel.", action: "evaction.", outcome: "evoutcome.", type: "v3.ev." };
+  const key = (meta.key_competencies && Object.keys(meta.key_competencies).find((c) => meta.key_competencies[c].includes(q))) || "";
+  const prompt = (meta.evidence_prompt || []).includes(st.answers[q]) && !hasEv(ev);
+  return `<div class="evidence ev4${evErr ? " has-err" : ""}" id="ev_${q}"${open ? "" : " hidden"}>
+      <p class="ev-prompt"${prompt ? "" : " hidden"}>${esc(t("evf.prompt", { r: st.answers[q] || "" }))}</p>
+      ${key ? `<div class="brs-guide"><b>${esc(t("keycomp." + key))}</b> <small class="muted">${esc(t("brs.note"))}</small>
+        <ol>${["BEHAVIOUR", "RESULT", "SUSTAINED"].map((l) => `<li><span class="brs-l brs-${l.toLowerCase()}">${esc(t("evlevel." + l))}</span> ${esc(t(`guide.${key}.${l}`))}</li>`).join("")}</ol></div>` : ""}
+      <div class="ev-grid">${EV_KEYS.map((k) => `<label><span>${esc(t("evf." + k))}</span>
+        <select class="input" data-ev="${q}" data-k="${k}"${evErr ? ' aria-invalid="true"' : ""}>${options(F[k] || [], ev[k], (c) => t(lab[k] + c))}</select></label>`).join("")}
+        <label class="ev-note"><span>${esc(t("v3.ev.note"))}</span>
+        <input class="input" data-ev="${q}" data-k="note" maxlength="${meta.evidence_max}" value="${esc(ev.note || "")}"></label></div></div>`;
 }
 
 function question(q, meta) {
@@ -154,25 +205,30 @@ function question(q, meta) {
       <input type="radio" name="q_${q}" value="${c}" data-q="${q}"${a === c ? " checked" : ""}><span>${c === "NO" ? "N/O" : c}</span></label>`;
   const ev = st.evidence[q] || {};
   const evErr = st.errors["ev." + q];
-  const evOpen = evErr || ev.type || (ev.note || "").trim() || (st.evOpen || {})[q];
+  const evOpen = evErr || hasEv(ev) || (st.evOpen || {})[q];
   return `<div class="qrow${st.errors["q." + q] ? " has-err" : ""}" id="row_${q}">
     <span class="qlabel" id="ql_${q}"><span class="qc">${q}</span><span class="qtext">${has("qt." + q) ? `<b class="qt-title">${esc(t("qt." + q))}</b> ` : ""}${esc(t("q." + q))}${st.errors["q." + q] ? ` <small class="q-miss">${esc(t("v3.wiz.q_missing"))}</small>` : ""}</span></span>
     <div class="rate-btns" role="radiogroup" aria-labelledby="ql_${q}"><div class="rb-scale">${["1", "2", "3", "4", "5"].map(btn).join("")}</div>${btn("NO")}</div>
-    <button type="button" class="ev-more${ev.type || (ev.note || "").trim() ? " has-ev" : ""}" data-more="${q}" aria-expanded="${evOpen ? "true" : "false"}"
+    <button type="button" class="ev-more${hasEv(ev) ? " has-ev" : ""}" data-more="${q}" aria-expanded="${evOpen ? "true" : "false"}"
       aria-controls="ev_${q}" title="${esc(t("v3.ev.title"))}">⋯</button>
     <small class="rmeaning" id="rm_${q}">${a ? esc(t("rating." + a).replace(/^[^—]*—\s*/, "")) : ""}</small>
-    <div class="evidence${evErr ? " has-err" : ""}" id="ev_${q}"${evOpen ? "" : " hidden"}><b>${esc(t("v3.ev.title"))}</b>
-      <select class="input" data-ev="${q}" data-k="type"${evErr ? ' aria-invalid="true"' : ""}>${options(meta.evidence_types, ev.type, (c) => t("v3.ev." + c))}</select>
-      <input class="input" data-ev="${q}" data-k="note" maxlength="${meta.evidence_max}" value="${esc(ev.note || "")}" placeholder="${esc(t("v3.ev.note"))}">
-    </div></div>`;
+    ${evidencePanel(q, meta, ev, evErr, evOpen)}</div>`;
+}
+
+function roleFocus(task) {
+  const g = task.role_focus;
+  if (!g) return "";
+  return `<div class="role-focus"><b>${esc(t("rolefocus.title"))}: ${esc(t("rolefocus." + g))}</b>
+    <ul>${[1, 2, 3, 4, 5].map((i) => `<li>${esc(t(`rolefocus.${g}.${i}`))}</li>`).join("")}</ul>
+    <small class="muted">${esc(t("rolefocus.note"))}</small></div>`;
 }
 
 function growthStep(meta) {
   const G = meta.growth, g = st.growth;
-  const err = (k) => st.errors["g." + k] ? ' aria-invalid="true"' : "";
-  const sel = (key, list, val, label) => `<select class="input" data-g="${key}"${err(key)}>${options(list, val, label)}</select>`;
-  // 3.0 Part 1 answers are buttons (like the 1–5 rating buttons), not dropdowns
-  const btns = (key, list, val, label, colour, cls) => `<div class="rate-btns gbtns${cls ? " " + cls : ""}" role="radiogroup"${err(key)}>
+  g.skill_detail = g.skill_detail || {};
+  const sel = (key, list, val, label) => `<select class="input" data-g="${key}">${options(list, val, label)}</select>`;
+  // 3.0 answers are buttons (like the 1–5 rating buttons). Voluntary: tap the chosen button again to clear it.
+  const btns = (key, list, val, label, colour, cls) => `<div class="rate-btns gbtns${cls ? " " + cls : ""}" role="radiogroup">
     <div class="rb-scale">${list.map((c, i) => `<label class="rb ${colour(c, i)}${val === c ? " on" : ""}" title="${esc(label(c))}">
       <input type="radio" name="g_${key}" value="${c}" data-gb="${key}"${val === c ? " checked" : ""}><span>${esc(label(c))}</span></label>`).join("")}</div></div>`;
   const rbN = (_c, i) => "rb-" + (i + 1);
@@ -181,25 +237,38 @@ function growthStep(meta) {
     const ex = G.wealth_examples[w].map((x) => t("wex." + x)).join(" · ");
     return `<div class="wrow"><div class="wname"><b>${esc(t("wealth." + w))}</b><small>${esc(t("h.examples"))} ${esc(ex)}</small></div>
       <div class="wfields">
-        <div class="gfield"><span>${esc(t("h.satisfaction"))}</span>${btns(w + ".satisfaction", G.satisfaction, row.satisfaction, (c) => c, rbN)}
+        <div class="gfield"><span title="${esc(t("h.satisfaction.q"))}">${esc(t("h.satisfaction"))}</span>${btns(w + ".satisfaction", G.satisfaction, row.satisfaction, (c) => c, rbN)}
           <small class="rmeaning">${row.satisfaction ? esc(t("sat." + row.satisfaction).replace(/^\d\s*=\s*/, "")) : ""}</small></div>
+        <div class="gfield"><span title="${esc(t("h.target.q"))}">${esc(t("h.target"))}</span>${btns(w + ".target", G.satisfaction, row.target, (c) => c, rbN)}</div>
         <div class="gfield"><span>${esc(t("h.progress"))}</span>${btns(w + ".progress", G.progress, row.progress, (c) => t("prog." + c), rbN, "gb-text")}</div>
         <div class="gfield"><span>${esc(t("h.priority"))}</span>${btns(w + ".priority", G.priority, row.priority, (c) => t("prio." + c), () => "rb-p", "gb-text gb-3")}</div>
       </div></div>`;
   }).join("");
-  const field = (key, label, list, lab) => `<label class="field${st.errors["g." + key] ? " has-err" : ""}"><span>${esc(label)}</span>${sel(key, list, g[key], lab)}</label>`;
+  const field = (key, label, list, lab) => `<label class="field"><span>${esc(label)}</span>${sel(key, list, g[key], lab)}</label>`;
+  const skillRows = g.skills.map((s) => {
+    const d = g.skill_detail[s] || {};
+    const ss = (k, list, lab) => `<select class="input" data-sk="${s}" data-k="${k}" aria-label="${esc(t("skill." + s))}">${options(list, d[k], lab)}</select>`;
+    return `<tr><td>${esc(t("skill." + s))}</td><td>${ss("current_level", G.levels, (c) => t("glevel." + c))}</td>
+      <td>${ss("target_level", G.levels, (c) => t("glevel." + c))}</td><td>${ss("progress", G.dev_progress, (c) => t("v3.progress." + c))}</td></tr>`;
+  }).join("");
   return `<section class="card growth-card">
     <div class="layer-h"><span class="step step-h">3.0</span><div><b>${esc(t("h.section").replace(/^3\.0\s*/, ""))}</b>
       <small>${esc(t("v3.happy.confidential"))}</small></div></div>
     <p class="hnote">${esc(t("h.section.note"))}</p>
+    <p class="note voluntary">${esc(t("h.voluntary"))}</p>
     <h3>${esc(t("h.part1"))}</h3><div class="wealth">${wealthRows}</div>
     <h3>${esc(t("h.part2"))}</h3>
-    <div class="fgrid">${field("core_skill", t("h.core_skill"), G.core_skills, (c) => t("skill." + c))}
+    <h4 class="dim-h">${esc(t("h.part2.master"))}</h4>
+    <div class="fgrid fgrid-4">${field("core_skill", t("h.core_skill"), G.core_skills, (c) => t("skill." + c))}
       ${field("current_level", t("h.current_level"), G.levels, (c) => t("glevel." + c))}
-      ${field("target_level", t("h.target_level"), G.levels, (c) => t("glevel." + c))}</div>
+      ${field("target_level", t("h.target_level"), G.levels, (c) => t("glevel." + c))}
+      ${field("core_progress", t("h.core_progress"), G.dev_progress, (c) => t("v3.progress." + c))}</div>
+    <h4 class="dim-h">${esc(t("h.part2.many"))}</h4>
     <fieldset class="skills${st.errors["g.skills"] ? " has-err" : ""}"><legend>${esc(t("h.skills"))} <small id="skn">${esc(t("h.skills_count", { n: g.skills.length }))}</small></legend>
       ${G.dev_skills.map((c) => `<label class="chk"><input type="checkbox" value="${c}"${g.skills.includes(c) ? " checked" : ""}${!g.skills.includes(c) && g.skills.length >= G.dev_skills_max ? " disabled" : ""}> ${esc(t("skill." + c))}</label>`).join("")}
     </fieldset>
+    ${g.skills.length ? `<p class="muted small">${esc(t("h.skill_detail"))}</p><div class="tscroll"><table class="tbl skill-tbl"><thead><tr><th></th>
+      <th>${esc(t("h.current_level"))}</th><th>${esc(t("h.target_level"))}</th><th>${esc(t("h.core_progress"))}</th></tr></thead><tbody>${skillRows}</tbody></table></div>` : ""}
     <h3>${esc(t("h.part3"))}</h3>
     <div class="fgrid fgrid-2">${field("priority_wealth", t("h.priority_wealth"), G.wealth, (c) => t("wealth." + c))}
       ${field("priority_skill", t("h.priority_skill"), G.priority_skills, (c) => t("skill." + c))}</div></section>`;
@@ -212,11 +281,7 @@ function check(cur, meta) {
   for (const s of secs) for (const q of s.questions) {
     if (!st.answers[q]) e["q." + q] = "required";
   }
-  if ((cur === "l3" || cur === "review") && st.task.growth) {
-    const g = st.growth;
-    for (const w of meta.growth.wealth) for (const k of ["satisfaction", "progress", "priority"]) if (!(g.wealth[w] || {})[k]) e[`g.${w}.${k}`] = "required";
-    for (const k of ["core_skill", "current_level", "target_level", "priority_wealth", "priority_skill"]) if (!g[k]) e["g." + k] = "required";
-  }
+  // Section 3.0 is voluntary (V3.1 3.4): nothing there is required
   if (cur === "review") for (const f of ["biggest_strength", "biggest_development"]) if (!st[f]) e[f] = "required";
   return e;
 }
@@ -224,10 +289,10 @@ function check(cur, meta) {
 function payload() {
   const codes = new Set(st.task.sections.flatMap((s) => s.questions));
   const answers = Object.fromEntries(Object.entries(st.answers).filter(([q]) => codes.has(q)));
-  const evidence = Object.fromEntries(Object.entries(st.evidence)
-    .filter(([q, v]) => answers[q] && v && (v.type || (v.note || "").trim())));
+  const evidence = Object.fromEntries(Object.entries(st.evidence).filter(([q, v]) => answers[q] && hasEv(v)));
   const p = { answers, evidence, biggest_strength: st.biggest_strength, biggest_development: st.biggest_development,
     outstanding_example: st.outstanding_example, development_example: st.development_example };
+  if (st.biggest_strength === "P05") Object.assign(p, { value_outcome: st.value_outcome || "", value_evidence: st.value_evidence || "" });
   if (st.task.growth) p.growth = st.growth;
   return p;
 }
@@ -242,6 +307,16 @@ async function saveDraft(main, quiet) {
     if (!quiet) toast(t("v3.wiz.saved"));
   } catch (e) { if (!quiet) toast(errMsg(e), "err"); }
   st.saving = false;
+}
+
+async function savePlan(id, f) {
+  const v = f.querySelector(`[data-verify="${id}"]`).value, note = f.querySelector(`[data-verify-note="${id}"]`).value;
+  try {
+    await put("/api/development/" + id, { verification: v, verification_note: note, verified_cycle_id: st.task.cycle_id });
+    const p = (st.task.previous_plans || []).find((x) => String(x.id) === String(id));
+    if (p) Object.assign(p, { verification: v, verification_note: note });
+    toast(t("verify.saved"));
+  } catch (x) { toast(errMsg(x), "err"); }
 }
 
 function focusFirstError(main) {
@@ -285,6 +360,15 @@ function bind(main, ctx, cur) {
     if (miss) miss.remove();
     row.querySelectorAll(".rb").forEach((l) => l.classList.toggle("on", l.contains(r)));
     row.querySelector(".rmeaning").textContent = t("rating." + r.value).replace(/^[^—]*—\s*/, "");
+    // V3.2 9: a 1 or 5 opens the evidence panel with a prompt (still optional)
+    const box = row.querySelector(".evidence"), pr = box && box.querySelector(".ev-prompt");
+    const want = (meta.evidence_prompt || []).includes(r.value) && !hasEv(st.evidence[q]);
+    if (pr) { pr.hidden = !want; pr.textContent = t("evf.prompt", { r: r.value }); }
+    if (want && box.hidden) {
+      box.hidden = false;
+      row.querySelector("[data-more]").setAttribute("aria-expanded", "true");
+      st.evOpen = Object.assign({}, st.evOpen, { [q]: true });
+    }
     const prog = main.querySelector("#prog");
     if (prog) {
       const secs = sectionsFor(cur === "l1" ? "1.0" : "2.0");
@@ -304,17 +388,30 @@ function bind(main, ctx, cur) {
     const q = el.dataset.ev;
     st.evidence[q] = Object.assign({}, st.evidence[q], { [el.dataset.k]: el.value.slice(0, meta.evidence_max) });
     delete st.errors["ev." + q];
+    const row = el.closest(".qrow");
+    row.querySelector("[data-more]").classList.toggle("has-ev", hasEv(st.evidence[q]));
+    if (hasEv(st.evidence[q])) row.querySelector(".ev-prompt").hidden = true;
   }));
-  f.querySelectorAll("input[data-gb]").forEach((el) => el.addEventListener("change", () => {
+  f.querySelectorAll("input[data-gb]").forEach((el) => el.addEventListener("click", () => {
     const [a, b] = el.dataset.gb.split(".");
-    st.growth.wealth[a] = Object.assign({}, st.growth.wealth[a], { [b]: el.value });
-    delete st.errors["g." + el.dataset.gb];
+    const cur = (st.growth.wealth[a] || {})[b];
+    const val = cur === el.value ? "" : el.value;      // tap the chosen answer again to clear it (voluntary)
+    if (!val) el.checked = false;
+    st.growth.wealth[a] = Object.assign({}, st.growth.wealth[a], { [b]: val });
     const grp = el.closest(".gbtns");
-    grp.removeAttribute("aria-invalid");
-    grp.querySelectorAll(".rb").forEach((l) => l.classList.toggle("on", l.contains(el)));
-    const m = el.closest(".gfield").querySelector(".rmeaning");
-    if (m) m.textContent = t("sat." + el.value).replace(/^\d\s*=\s*/, "");
+    grp.querySelectorAll(".rb").forEach((l) => l.classList.toggle("on", !!val && l.contains(el)));
+    const m = b === "satisfaction" && el.closest(".gfield").querySelector(".rmeaning");
+    if (m) m.textContent = val ? t("sat." + val).replace(/^\d\s*=\s*/, "") : "";
   }));
+  f.querySelectorAll("select[data-sk]").forEach((el) => el.addEventListener("change", () => {
+    const s = el.dataset.sk;
+    st.growth.skill_detail = Object.assign({}, st.growth.skill_detail, { [s]: Object.assign({}, (st.growth.skill_detail || {})[s], { [el.dataset.k]: el.value }) });
+  }));
+  f.querySelectorAll("[data-verify]").forEach((el) => el.addEventListener("change", () => savePlan(el.dataset.verify, f)));
+  f.querySelectorAll("[data-verify-note]").forEach((el) => el.addEventListener("change", () => savePlan(el.dataset.verifyNote, f)));
+  const vo = f.querySelector("#value_outcome"), ve = f.querySelector("#value_evidence");
+  if (vo) vo.addEventListener("change", () => { st.value_outcome = vo.value; });
+  if (ve) ve.addEventListener("input", () => { st.value_evidence = ve.value.slice(0, meta.text_max); });
   f.querySelectorAll("select[data-g]").forEach((el) => el.addEventListener("change", () => {
     const [a, b] = el.dataset.g.split(".");
     if (b) st.growth.wealth[a] = Object.assign({}, st.growth.wealth[a], { [b]: el.value }); else st.growth[a] = el.value;
@@ -324,12 +421,16 @@ function bind(main, ctx, cur) {
   const box = f.querySelector(".skills");
   if (box) box.addEventListener("change", () => {
     st.growth.skills = [...box.querySelectorAll("input:checked")].map((i) => i.value);
-    const full = st.growth.skills.length >= meta.growth.dev_skills_max;
-    box.querySelectorAll("input").forEach((i) => { i.disabled = !i.checked && full; });
-    box.querySelector("#skn").textContent = t("h.skills_count", { n: st.growth.skills.length });
+    const y = window.scrollY;
+    draw(main, ctx);                     // show / hide the per-skill proficiency rows
+    window.scrollTo(0, y);
   });
   for (const id of ["biggest_strength", "biggest_development"]) {
-    wireCompPicker(f, id, meta, (v) => { st[id] = v; delete st.errors[id]; });
+    wireCompPicker(f, id, meta, (v) => {
+      st[id] = v; delete st.errors[id];
+      const vb = f.querySelector("#valout");
+      if (id === "biggest_strength" && vb) vb.hidden = v !== "P05";
+    });
   }
   for (const id of ["outstanding_example", "development_example"]) {
     const el = f.querySelector("#" + id);

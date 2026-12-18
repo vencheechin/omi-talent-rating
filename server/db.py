@@ -49,11 +49,46 @@ MIGRATIONS = [
     ("reviewers", "reopened_at", "TEXT"),
     ("development_plans", "approval", "TEXT NOT NULL DEFAULT 'PROPOSED'"),
     ("talent_scores", "a8", "REAL"),
+    # V3.1
+    ("talent_scores", "master_many", "REAL"),
+    ("talent_scores", "value_creation", "REAL"),
+    ("assessments", "value_outcome", "TEXT"),
+    ("assessments", "value_evidence", "TEXT"),
+    # V3.2 evidence classifications (Behaviour -> Results -> Sustainable Impact)
+    ("responses", "evidence_level", "TEXT"),
+    ("responses", "evidence_action", "TEXT"),
+    ("responses", "evidence_outcome", "TEXT"),
 ]
+# Tables whose CHECK rules / NOT NULLs changed: rebuilt from schema.sql when a marker column is missing.
+# Rows are copied column by column, so history is kept.
+REBUILDS = [("development_plans", "contribution_area"), ("wealth_responses", "target"),
+            ("growth_profiles", "core_progress"), ("growth_skills", "current_level")]
+
+
+def _rebuild(con, table):
+    import re
+    with open(os.path.join(HERE, "schema.sql"), encoding="utf-8") as f:
+        ddl = re.search(r"CREATE TABLE IF NOT EXISTS %s \(.*?\n\);" % table, f.read(), re.S).group(0)
+    old = [r[1] for r in con.execute("PRAGMA table_info(%s)" % table)]
+    con.commit()
+    con.execute("PRAGMA foreign_keys = OFF")
+    con.execute(ddl.replace("IF NOT EXISTS %s" % table, "%s__new" % table))
+    new = [r[1] for r in con.execute("PRAGMA table_info(%s__new)" % table)]
+    cols = ", ".join(c for c in old if c in new)
+    con.execute("INSERT INTO %s__new (%s) SELECT %s FROM %s" % (table, cols, cols, table))
+    con.execute("DROP TABLE %s" % table)
+    con.execute("ALTER TABLE %s__new RENAME TO %s" % (table, table))
+    con.commit()
+    con.execute("PRAGMA foreign_keys = ON")
 
 
 def migrate(con):
     added = []
+    for table, marker in REBUILDS:
+        have = {r[1] for r in con.execute("PRAGMA table_info(%s)" % table)}
+        if have and marker not in have:
+            _rebuild(con, table)
+            added.append((table, marker))
     for table, col, ddl in MIGRATIONS:
         have = {r[1] for r in con.execute("PRAGMA table_info(%s)" % table)}
         if have and col not in have:
@@ -65,8 +100,14 @@ def migrate(con):
             con.execute("UPDATE users SET perm_level = ? WHERE role = ?", (level, role))
     con.execute("INSERT OR IGNORE INTO questionnaire_versions(version, status, note) VALUES ('2026.1', 'ACTIVE', "
                 "'1.0 universal (21) + 2.0 role sets + 3.0 growth (current approved set)')")
-    # V3.0 26-question set + 1.4 Communication: the next questionnaire version, once
-    if not con.execute("SELECT 1 FROM questionnaire_versions WHERE note = ?", (qn.V3_VERSION_NOTE,)).fetchone():
+    # V3.0 26-question set (+ 1.4), then V3.1 28-question set: each the next questionnaire version, once
+    for note in qn.VERSION_NOTES:
+        _next_version(con, note)
+    return added
+
+
+def _next_version(con, note):
+    if not con.execute("SELECT 1 FROM questionnaire_versions WHERE note = ?", (note,)).fetchone():
         cur = current_version(con)
         major, _, minor = cur.partition(".")
         ver = "%s.%d" % (major, int(minor or 0) + 1)
@@ -74,8 +115,7 @@ def migrate(con):
             ver = "%s.%d" % (major, int(ver.split(".")[1]) + 1)
         con.execute("UPDATE questionnaire_versions SET status = 'RETIRED' WHERE status = 'ACTIVE'")
         con.execute("INSERT INTO questionnaire_versions(version, status, approved_at, note) VALUES (?, 'ACTIVE', ?, ?)",
-                    (ver, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), qn.V3_VERSION_NOTE))
-    return added
+                    (ver, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), note))
 
 
 def init_schema(con):

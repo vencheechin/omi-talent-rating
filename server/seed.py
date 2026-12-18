@@ -138,7 +138,7 @@ def run(con, rng_seed=7, demo_staff=True):
             return "NO"
         return str(max(1, min(5, int(round(mu + rng.gauss(0, 0.55))))))
 
-    def answers(p, step, kind="MANAGER"):
+    def answers(p, step, kind="MANAGER", version=None):
         """Ratings as seen by one rater group: true level + that group's lens + noise."""
         t = p["traits"]
         shift = t["drift"] * step
@@ -146,7 +146,7 @@ def run(con, rng_seed=7, demo_staff=True):
               "AM": t["a"] + shift - 0.1}
         rater = rng.gauss(0, 0.2) if kind == "PEER" else 0
         e = emp_rows[p["id"]]
-        codes = qn.questions_for(e["position_code"], e["job_title"])
+        codes = qn.questions_for(e["position_code"], e["job_title"], version)
         out = {}
         for q in codes:
             sec = "M" if q[0] == "C" and q[1].isdigit() else \
@@ -202,9 +202,45 @@ def run(con, rng_seed=7, demo_staff=True):
         lowest = min(growth.WEALTH, key=lambda w: sat[w] + rng.random() * 0.5)
         skills = list(dict.fromkeys(G["skills"]))[:5]
         ps = rng.choice([s for s in skills if s in growth.PRIORITY_SKILLS] or ["LEADERSHIP"])
+        # V3.1: 12-month targets, expertise / skill progress, and some voluntary skips (own random stream)
+        for w in growth.WEALTH:
+            wealth[w]["target"] = str(min(5, sat[w] + pick.choice([0, 1, 1, 2])))
+            if pick.random() < 0.06:
+                wealth[w] = {k: "" for k in wealth[w]}          # skipped this wealth
+            elif pick.random() < 0.08:
+                wealth[w]["target"] = ""
+        prog = lambda: pick.choice(["NOT_STARTED", "IN_PROGRESS", "IN_PROGRESS", "DONE", "FURTHER_IMPROVEMENT"])
+        detail = {s: {"current_level": growth.LEVELS[max(0, lvl - pick.choice([0, 1, 1]))],
+                      "target_level": growth.LEVELS[min(3, lvl + pick.choice([0, 1]))], "progress": prog()} for s in skills}
         return {"wealth": wealth, "core_skill": G["core"], "current_level": growth.LEVELS[lvl],
                 "target_level": growth.LEVELS[min(3, lvl + rng.choice([0, 1, 1]))], "skills": skills,
-                "priority_wealth": lowest, "priority_skill": ps}
+                "priority_wealth": lowest, "priority_skill": ps, "core_progress": prog(), "skill_detail": detail}
+
+    # V3.2 demo evidence (Behaviour -> Results -> Sustainable Impact): classifications only, never scores
+    ACTION_FOR = {"M": ["HELPING", "RECOGNISING", "FEEDBACK", "RESPECTFUL", "LONG_TERM"], "P": ["OWNERSHIP", "SOLVING",
+                  "IMPROVING", "EXTRA_VALUE"], "A": ["SOLVING", "SHARING", "DEVELOPING", "SYSTEMS", "IMPROVING"],
+                  "C": ["RESPECTFUL", "FEEDBACK"]}
+    SPECIAL = {"A8": "DEVELOPING", "A7": "SYSTEMS", "P6": "EXTRA_VALUE", "A9": "SOLVING", "A10": "SHARING", "M11": "LONG_TERM"}
+    SRC = {"MANAGER": ["DIRECT_OBSERVATION", "DIRECT_OBSERVATION", "KPI_RECORD", "SOP_QUALITY_RECORD",
+                       "CUSTOMER_FEEDBACK", "COACHING_TRAINING_RECORD", "PROJECT_RESULT"],
+           "PEER": ["DIRECT_OBSERVATION", "PEER_FEEDBACK"], "DIRECT_REPORT": ["DIRECT_OBSERVATION", "SUBORDINATE_FEEDBACK"]}
+
+    def demo_evidence(ans, kind):
+        out = {}
+        for q, r in ans.items():
+            chance = 0.7 if r in ("1", "5") else 0.12 if r == "4" else 0.03
+            if r == "NO" or pick.random() > chance or not q[0] in "MPAC" or not q[1].isdigit():
+                continue
+            if r in ("1", "2"):
+                lv, oc = pick.choice(["BEHAVIOUR", "INSUFFICIENT"]), "NO_RESULT"
+            else:
+                lv = pick.choice(["BEHAVIOUR", "RESULT", "RESULT"] + (["SUSTAINED", "SUSTAINED"] if r == "5" else []))
+                oc = pick.choice(qn.EVIDENCE_OUTCOMES[:9]) if lv != "BEHAVIOUR" else pick.choice(qn.EVIDENCE_OUTCOMES)
+            out[q] = {"level": lv, "action": SPECIAL.get(q) or pick.choice(ACTION_FOR[q[0]]),
+                      "outcome": oc if lv != "INSUFFICIENT" else "", "type": pick.choice(SRC.get(kind, SRC["MANAGER"])),
+                      "note": pick.choice(["", "", "Seen on the closing shift, Oct.", "Weekly KPI review.",
+                                           "Coached two new hires to work independently.", "New prep checklist now used by all shifts."])}
+        return out
 
     by_id = {p["id"]: p for p in people}
     reports_of = {}
@@ -226,27 +262,40 @@ def run(con, rng_seed=7, demo_staff=True):
             base = {"employee_id": p["id"], "outlet_id": e["outlet_id"], "department_id": e["department_id"],
                     "position_code": e["position_code"], "year": year, "period": period}
             mgr_uid = next(x["uid"] for x in people if x["id"] == p["manager"])
+            # history before the latest cycle was answered on the V3.0 26-question set (no A9 / A10)
+            ver = None if last else "2026.2"
             def payload(kind):
                 extra = {"growth": growth_payload(p, step)} if kind == "SELF" else {}
-                ans = answers(p, step, kind)
+                ans = answers(p, step, kind, ver)
                 rng.random(), rng.random()   # keep the main stream's length, so the demo ratings / Nine Box mix stay put
+                strength = pick.choice(qn.STRENGTH_OPTIONS)
+                if kind != "SELF" and step >= len(CYCLES) - 3:
+                    extra["evidence"] = demo_evidence(ans, kind)
+                if strength == "P05":
+                    extra["value_outcome"] = pick.choice(qn.VALUE_OUTCOMES)
+                    extra["value_evidence"] = pick.choice(["", "Weekly sales report, week 32", "Wastage log Q3",
+                                                           "Customer survey score +0.4"])
                 return dict(base, reviewer_type=kind, answers=ans, **extra,
-                            biggest_strength=pick.choice(qn.STRENGTH_OPTIONS),
+                            biggest_strength=strength,
                             biggest_development=pick.choice(qn.STRENGTH_OPTIONS),
                             outstanding_example=rng.choice(EXAMPLES) if rng.random() < 0.4 else "",
                             development_example=rng.choice(DEV_EXAMPLES) if rng.random() < 0.3 else "")
-            assessments.save(con, payload("MANAGER"), p["manager"], mgr_uid, end + "T09:00:00Z", refresh=False, require_evidence=False)
+            assessments.save(con, payload("MANAGER"), p["manager"], mgr_uid, end + "T09:00:00Z", refresh=False,
+                             require_evidence=False, version=ver)
             # every cycle: self assessment (includes Section 3.0 Personal Happiness & Growth)
             if p["named"] or rng.random() < 0.85:
-                assessments.save(con, payload("SELF"), p["id"], p["uid"], end + "T08:00:00Z", refresh=False, require_evidence=False)
+                assessments.save(con, payload("SELF"), p["id"], p["uid"], end + "T08:00:00Z", refresh=False,
+                                 require_evidence=False, version=ver)
             if step >= len(CYCLES) - 2:
                 # full 360 in the last two cycles: self (above), up to 3 peers, up to 4 subordinates
                 peers = [x for x in reports_of.get(p["manager"], []) if x["id"] != p["id"] and not x["real"]]
                 for x in rng.sample(peers, min(3, len(peers))):
-                    assessments.save(con, payload("PEER"), x["id"], x["uid"], end + "T10:00:00Z", refresh=False, require_evidence=False)
+                    assessments.save(con, payload("PEER"), x["id"], x["uid"], end + "T10:00:00Z", refresh=False,
+                                     require_evidence=False, version=ver)
                 subs = reports_of.get(p["id"], [])
                 for x in rng.sample(subs, min(4, len(subs))):
-                    assessments.save(con, payload("DIRECT_REPORT"), x["id"], x["uid"], end + "T11:00:00Z", refresh=False, require_evidence=False)
+                    assessments.save(con, payload("DIRECT_REPORT"), x["id"], x["uid"], end + "T11:00:00Z", refresh=False,
+                                     require_evidence=False, version=ver)
         analytics.refresh_aggregations(con, cycle_id)
 
     # ---- V3.0 cycle states: earlier cycles closed and results released; the latest cycle is open
@@ -260,21 +309,39 @@ def run(con, rng_seed=7, demo_staff=True):
                            status, assessment_id) VALUES (?,?,?,?, 'COMPLETED', ?)""",
                         (cid, a["employee_id"], a["reviewer_employee_id"], a["reviewer_type"], a["id"]))
     workflow.generate_assignments(con, cycle_ids[-1], None)
-    # Development plans (fictional staff only) from the latest closed cycle
+    # Development plans (fictional staff only) from the latest closed cycle, plus older plans already verified
+    # (V3.1 Three Happiness contribution + progress, V3.2 development results verification)
+    import growth as G3
     prev = cycle_ids[-2]
-    for r in rows(con, """SELECT f.employee_id, f.reviewer_employee_id, a.biggest_strength, a.biggest_development
-                          FROM v_official_results f JOIN assessments a ON a.id = f.assessment_id
-                          WHERE f.cycle_id = ? ORDER BY f.employee_id""", (prev,)):
-        if by_id.get(r["employee_id"], {}).get("real") or rng.random() > 0.45:
-            continue
-        con.execute("""INSERT INTO development_plans(employee_id, cycle_id, strength, development_area, action,
-                       responsible_employee_id, target_date, progress, approval, follow_up, created_by, updated_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'))""",
-                    (r["employee_id"], prev, r["biggest_strength"], r["biggest_development"],
-                     rng.choice(DEV_ACTIONS), r["reviewer_employee_id"], "2027-03-31",
-                     rng.choice(["NOT_STARTED", "IN_PROGRESS", "IN_PROGRESS", "DONE"]),
-                     rng.choice(["APPROVED", "APPROVED", "PROPOSED"]),
-                     rng.choice([None, "Check-in booked for next month.", "Good progress on shift handovers."]), coo_u))
+    for cyc in (cycle_ids[-3], prev):
+        older = cyc != prev
+        for r in rows(con, """SELECT f.employee_id, f.reviewer_employee_id, a.biggest_strength, a.biggest_development,
+                              a.value_outcome FROM v_official_results f JOIN assessments a ON a.id = f.assessment_id
+                              WHERE f.cycle_id = ? ORDER BY f.employee_id""", (cyc,)):
+            if by_id.get(r["employee_id"], {}).get("real") or (rng if not older else pick).random() > 0.45:
+                continue
+            area = pick.choice(["PERSONAL", "CUSTOMER", "CUSTOMER", "COMPANY", "COMPANY"])
+            comp = pick.choice(G3.HAPPINESS_COMPONENTS[area])
+            if older:
+                progress = pick.choice(["DONE", "DONE", "IN_PROGRESS", "FURTHER_IMPROVEMENT"])
+                ver = pick.choice(["NO_IMPROVEMENT", "PARTIAL", "PARTIAL", "ACHIEVED", "ACHIEVED", "SUSTAINED"])
+                note = pick.choice(["", "Now runs the closing checklist without prompting.", "KPI held for two quarters.",
+                                    "Coached a new FOH to work independently."])
+            else:
+                progress = (rng.choice(["NOT_STARTED", "IN_PROGRESS", "IN_PROGRESS", "DONE"]) if pick.random() > 0.15
+                            else "FURTHER_IMPROVEMENT")
+                ver, note = None, ""
+            approval = "APPROVED" if older else rng.choice(["APPROVED", "APPROVED", "PROPOSED"])
+            follow = (rng if not older else pick).choice([None, "Check-in booked for next month.", "Good progress on shift handovers."])
+            con.execute("""INSERT INTO development_plans(employee_id, cycle_id, strength, development_area, action,
+                           responsible_employee_id, target_date, progress, approval, follow_up, created_by, updated_at,
+                           contribution_area, contribution_component, value_outcome, verification, verification_note,
+                           verified_cycle_id, verified_by)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'),?,?,?,?,?,?,?)""",
+                        (r["employee_id"], cyc, r["biggest_strength"], r["biggest_development"],
+                         (rng if not older else pick).choice(DEV_ACTIONS), r["reviewer_employee_id"],
+                         "2026-09-30" if older else "2027-03-31", progress, approval, follow, coo_u, area, comp,
+                         r["value_outcome"], ver, note or None, prev if older else None, coo_u if older else None))
 
     # ---- pipeline + turnover risk for the last two cycles
     nominate = {"FOH": "SUPERVISOR", "BOH": "SUPERVISOR", "MOD": "SUPERVISOR", "SUPERVISOR": "OIC",

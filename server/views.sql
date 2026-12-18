@@ -6,7 +6,7 @@ CREATE VIEW v_assessment_flat AS
 SELECT a.id AS assessment_id, c.year, c.period, a.cycle_id,
        a.employee_id, e.employee_no, a.reviewer_type, a.reviewer_employee_id,
        a.outlet_id, o.code AS outlet_code, o.country_code, a.department_id, d.code AS department_code,
-       a.position_code, t.mindset, t.passion, t.ability, t.leadership, t.area_manager, t.a9, t.a8,
+       a.position_code, t.mindset, t.passion, t.ability, t.leadership, t.area_manager, t.a9, t.a8, t.master_many, t.value_creation,
        t.mindset_level, t.passion_level, t.ability_level,
        n.box_code, n.core_gate_passed, n.culture_risk, n.severe_culture_risk,
        a.biggest_strength, a.biggest_development, a.submitted_at, a.questionnaire_version

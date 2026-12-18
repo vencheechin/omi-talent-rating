@@ -28,8 +28,12 @@ HEATMAP_DIMENSIONS = ["ALTRUISM", "GRATITUDE", "GROWTH_MINDSET", "NVC",
 TALENT_DIMENSIONS = {
     "mindset": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"],
     "passion": ["P1", "P2", "P3", "P4", "P5", "P6"],
-    "ability": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"],
+    # V3.1: A1-A10 (questionnaire 2026.3). Older assessments have no A9/A10 and keep their stored A1-A8 score.
+    "ability": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"],
 }
+# V3.1 competency indicators, shown beside the talent scores (never extra Nine-Box inputs)
+MASTER_MANY_ITEMS = ["A9", "A10"]   # 一专多能 = average of A9 and A10, N/O excluded
+VALUE_CREATION_ITEM = "P6"          # 价值创造 indicator
 # (Leadership / Area Manager averages moved to Section 2.0 Role Effectiveness: see role_effectiveness())
 
 # ---------------------------------------------------------------- thresholds (DO NOT MODIFY)
@@ -118,6 +122,8 @@ def culture_scores(ratings):
 def talent_scores(ratings):
     out = {k: _avg([ratings.get(q) for q in items]) for k, items in TALENT_DIMENSIONS.items()}
     out["a8"] = ratings.get(CORE_DEV_ITEM)
+    out["master_many"] = _avg([ratings.get(q) for q in MASTER_MANY_ITEMS])
+    out["value_creation"] = ratings.get(VALUE_CREATION_ITEM)
     for k in ("mindset", "passion", "ability"):
         out[k + "_level"] = level(out[k])
     return out

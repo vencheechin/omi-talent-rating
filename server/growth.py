@@ -8,13 +8,22 @@ from collections import OrderedDict, defaultdict
 from db import rows, one
 
 WEALTH = ["TIME", "RELATIONSHIP", "PHYSICAL", "MENTAL", "MONEY"]
+# V3.1 3.1: examples on each of the five wealth cards
 WEALTH_EXAMPLES = {
-    "TIME": ["WORK_LIFE_BALANCE", "PERSONAL_TIME", "FAMILY_TIME", "TIME_FREEDOM"],
-    "RELATIONSHIP": ["FAMILY", "FRIENDS", "MENTORS", "TEAM_RELATIONSHIPS"],
+    "TIME": ["PERSONAL_TIME", "FAMILY_TIME", "WORK_LIFE_BALANCE", "TIME_FREEDOM"],
+    "RELATIONSHIP": ["FAMILY_REL", "FRIENDSHIPS", "COLLEAGUE_REL", "MEANINGFUL"],
     "PHYSICAL": ["HEALTH", "FITNESS", "SLEEP", "ENERGY"],
-    "MENTAL": ["HAPPINESS", "GRATITUDE", "RESILIENCE", "STRESS_MANAGEMENT"],
-    "MONEY": ["INCOME", "SAVINGS", "INVESTMENTS", "FINANCIAL_SECURITY"],
+    "MENTAL": ["EMOTIONAL", "LEARNING", "PERSONAL_GROWTH", "RESILIENCE"],
+    "MONEY": ["FINANCIAL_SECURITY", "SAVINGS", "FINANCIAL_PLANNING", "FINANCIAL_FREEDOM"],
 }
+# V3.1 Three Happiness: 个人幸福 -> 顾客幸福 -> 公司幸福 (OMI purpose; development planning only, never scored)
+THREE_HAPPINESS = [
+    ("PERSONAL", ["TIME", "RELATIONSHIP", "PHYSICAL", "MENTAL", "MONEY"]),
+    ("CUSTOMER", ["INNOVATION", "QUALITY", "PRICING", "ENVIRONMENT", "SERVICE"]),
+    ("COMPANY", ["TRUST", "SYSTEM", "TALENT", "PROFIT", "LONG_TERM"]),
+]
+HAPPINESS_COMPONENTS = {a: cs for a, cs in THREE_HAPPINESS}
+DEV_PROGRESS = ["NOT_STARTED", "IN_PROGRESS", "DONE", "FURTHER_IMPROVEMENT"]   # 改善进度
 SATISFACTION = ["1", "2", "3", "4", "5"]
 PROGRESS = ["SIG_WORSE", "SLIGHT_WORSE", "NO_CHANGE", "IMPROVED", "SIG_IMPROVED"]
 PROGRESS_VALUE = {"SIG_WORSE": -2, "SLIGHT_WORSE": -1, "NO_CHANGE": 0, "IMPROVED": 1, "SIG_IMPROVED": 2}
@@ -35,62 +44,93 @@ PRIORITY_SKILLS = ["LEADERSHIP", "COMMUNICATION", "AI", "FINANCE", "MARKETING", 
 def meta():
     return {"wealth": WEALTH, "wealth_examples": WEALTH_EXAMPLES, "satisfaction": SATISFACTION,
             "progress": PROGRESS, "priority": PRIORITY, "core_skills": CORE_SKILLS, "levels": LEVELS,
-            "dev_skills": DEV_SKILLS, "dev_skills_max": DEV_SKILLS_MAX, "priority_skills": PRIORITY_SKILLS}
+            "dev_skills": DEV_SKILLS, "dev_skills_max": DEV_SKILLS_MAX, "priority_skills": PRIORITY_SKILLS,
+            "dev_progress": DEV_PROGRESS, "three_happiness": [{"code": a, "items": cs} for a, cs in THREE_HAPPINESS],
+            "voluntary": True}
 
 
 # ---------------------------------------------------------------- validation / storage
 def validate(reviewer_type, g):
-    """Returns error dict. Section 3.0 is required on Self assessments and refused on any other type."""
+    """Returns error dict. Section 3.0 is for Self assessments only (refused on any other type).
+    V3.1 3.4: participation is voluntary, so any answer may be skipped; given answers must be valid."""
     if reviewer_type != "SELF":
         return {"growth": "not_allowed"} if g else {}
     errs = {}
     g = g or {}
+    def bad(key, val, allowed):
+        if val not in (None, "") and val not in allowed:
+            errs["g." + key] = "invalid"
     w = g.get("wealth") or {}
     for code in WEALTH:
         row = w.get(code) or {}
-        if row.get("satisfaction") not in SATISFACTION:
-            errs["g.%s.satisfaction" % code] = "required"
-        if row.get("progress") not in PROGRESS:
-            errs["g.%s.progress" % code] = "required"
-        if row.get("priority") not in PRIORITY:
-            errs["g.%s.priority" % code] = "required"
-    if g.get("core_skill") not in CORE_SKILLS:
-        errs["g.core_skill"] = "required"
-    if g.get("current_level") not in LEVELS:
-        errs["g.current_level"] = "required"
-    if g.get("target_level") not in LEVELS:
-        errs["g.target_level"] = "required"
+        bad(code + ".satisfaction", row.get("satisfaction"), SATISFACTION)
+        bad(code + ".target", row.get("target"), SATISFACTION)
+        bad(code + ".progress", row.get("progress"), PROGRESS)
+        bad(code + ".priority", row.get("priority"), PRIORITY)
+    bad("core_skill", g.get("core_skill"), CORE_SKILLS)
+    bad("current_level", g.get("current_level"), LEVELS)
+    bad("target_level", g.get("target_level"), LEVELS)
+    bad("core_progress", g.get("core_progress"), DEV_PROGRESS)
+    bad("priority_wealth", g.get("priority_wealth"), WEALTH)
+    bad("priority_skill", g.get("priority_skill"), PRIORITY_SKILLS)
     skills = g.get("skills") or []
     if not isinstance(skills, list) or len(set(skills)) > DEV_SKILLS_MAX or any(s not in DEV_SKILLS for s in skills):
         errs["g.skills"] = "max_5"
-    if g.get("priority_wealth") not in WEALTH:
-        errs["g.priority_wealth"] = "required"
-    if g.get("priority_skill") not in PRIORITY_SKILLS:
-        errs["g.priority_skill"] = "required"
+    for s, d in (g.get("skill_detail") or {}).items():
+        bad("skill." + str(s), (d or {}).get("current_level"), LEVELS)
+        bad("skill." + str(s), (d or {}).get("target_level"), LEVELS)
+        bad("skill." + str(s), (d or {}).get("progress"), DEV_PROGRESS)
     return errs
 
 
+def _v(x):
+    return x if x not in ("", None) else None
+
+
 def save(con, aid, g):
-    con.executemany("""INSERT INTO wealth_responses(assessment_id, wealth_code, satisfaction, progress_code, priority_code)
-                       VALUES (?,?,?,?,?)""",
-                    [(aid, c, int(g["wealth"][c]["satisfaction"]), g["wealth"][c]["progress"], g["wealth"][c]["priority"])
-                     for c in WEALTH])
-    con.execute("""INSERT INTO growth_profiles(assessment_id, core_skill, current_level, target_level, priority_wealth,
-                   priority_skill) VALUES (?,?,?,?,?,?)""",
-                (aid, g["core_skill"], g["current_level"], g["target_level"], g["priority_wealth"], g["priority_skill"]))
-    con.executemany("INSERT INTO growth_skills(assessment_id, skill_code) VALUES (?,?)",
-                    [(aid, s) for s in sorted(set(g.get("skills") or []))])
+    g = g or {}
+    w = g.get("wealth") or {}
+    con.executemany("""INSERT INTO wealth_responses(assessment_id, wealth_code, satisfaction, target, progress_code, priority_code)
+                       VALUES (?,?,?,?,?,?)""",
+                    [(aid, c, int(w[c]["satisfaction"]) if _v(w[c].get("satisfaction")) else None,
+                      int(w[c]["target"]) if _v(w[c].get("target")) else None,
+                      _v(w[c].get("progress")), _v(w[c].get("priority")))
+                     for c in WEALTH if any(_v((w.get(c) or {}).get(k)) for k in ("satisfaction", "target", "progress", "priority"))])
+    con.execute("""INSERT INTO growth_profiles(assessment_id, core_skill, current_level, target_level, core_progress,
+                   priority_wealth, priority_skill) VALUES (?,?,?,?,?,?,?)""",
+                (aid, _v(g.get("core_skill")), _v(g.get("current_level")), _v(g.get("target_level")),
+                 _v(g.get("core_progress")), _v(g.get("priority_wealth")), _v(g.get("priority_skill"))))
+    det = g.get("skill_detail") or {}
+    con.executemany("INSERT INTO growth_skills(assessment_id, skill_code, current_level, target_level, progress) VALUES (?,?,?,?,?)",
+                    [(aid, s, _v((det.get(s) or {}).get("current_level")), _v((det.get(s) or {}).get("target_level")),
+                      _v((det.get(s) or {}).get("progress"))) for s in sorted(set(g.get("skills") or []))])
 
 
 def load(con, aid):
     p = one(con, "SELECT * FROM growth_profiles WHERE assessment_id = ?", (aid,))
     if not p:
         return None
-    p["wealth"] = {r["wealth_code"]: {"satisfaction": r["satisfaction"], "progress": r["progress_code"],
-                                      "priority": r["priority_code"]}
+    p["wealth"] = {r["wealth_code"]: {"satisfaction": r["satisfaction"], "target": r["target"],
+                                      "progress": r["progress_code"], "priority": r["priority_code"]}
                    for r in rows(con, "SELECT * FROM wealth_responses WHERE assessment_id = ?", (aid,))}
-    p["skills"] = [r["skill_code"] for r in rows(con, "SELECT skill_code FROM growth_skills WHERE assessment_id = ?", (aid,))]
+    sk = rows(con, "SELECT * FROM growth_skills WHERE assessment_id = ? ORDER BY skill_code", (aid,))
+    p["skills"] = [r["skill_code"] for r in sk]
+    p["skill_detail"] = {r["skill_code"]: {"current_level": r["current_level"], "target_level": r["target_level"],
+                                           "progress": r["progress"]} for r in sk}
     return p
+
+
+def summary(g):
+    """V3.1 3.3 Personal Happiness Summary: each wealth separately, the average over ANSWERED wealths, the
+    target. The average is a personal reflection, not an objective measure of anyone's happiness."""
+    if not g:
+        return None
+    w = g.get("wealth") or {}
+    cur = [w[c]["satisfaction"] for c in WEALTH if c in w and w[c]["satisfaction"] is not None]
+    tgt = [w[c]["target"] for c in WEALTH if c in w and w[c].get("target") is not None]
+    return {"answered": len(cur), "average": _avg(cur), "target_average": _avg(tgt),
+            "per_wealth": {c: {"current": (w.get(c) or {}).get("satisfaction"), "target": (w.get(c) or {}).get("target")}
+                           for c in WEALTH}}
 
 
 def latest_for_employee(con, eid):
@@ -109,6 +149,7 @@ def latest_for_employee(con, eid):
     for h in hist:
         series.setdefault("%d %s" % (h["year"], h["period"]), {})[h["wealth_code"]] = h["satisfaction"]
     out["history"] = [{"bucket": k, "wealth": v} for k, v in series.items()]
+    out["summary"] = summary(out)
     return out
 
 
@@ -180,8 +221,10 @@ def heatmap(con, frag, params, q, cycle_id, by):
             vals = [w[r["assessment_id"]].get(c) for r in rs]
             vals = [v for v in vals if v]
             out["satisfaction"][c] = _avg([v["satisfaction"] for v in vals])
-            out["progress"][c] = _avg([PROGRESS_VALUE[v["progress_code"]] for v in vals])
-            out["high_priority"][c] = round(100 * sum(v["priority_code"] == "HIGH" for v in vals) / len(vals)) if vals else None
+            out.setdefault("target", {})[c] = _avg([v.get("target") for v in vals])
+            out["progress"][c] = _avg([PROGRESS_VALUE.get(v["progress_code"]) for v in vals])
+            pv = [v for v in vals if v["priority_code"]]
+            out["high_priority"][c] = round(100 * sum(v["priority_code"] == "HIGH" for v in pv) / len(pv)) if pv else None
         return out
     groups = OrderedDict()
     for r in sorted(base, key=lambda r: _group_key(r, by)[1]):
@@ -215,10 +258,11 @@ def trend(con, frag, params, q, grain):
             emp_avgs, imp, dec = [], 0, 0
             for rs in per_emp.values():
                 vals = [w[r["assessment_id"]][c] for r in rs if c in w[r["assessment_id"]]]
+                vals = [v for v in vals if v["satisfaction"] is not None]
                 if not vals:
                     continue
                 emp_avgs.append(_avg([v["satisfaction"] for v in vals]))
-                pv = PROGRESS_VALUE[vals[-1]["progress_code"]]
+                pv = PROGRESS_VALUE.get(vals[-1]["progress_code"]) or 0
                 imp += pv > 0
                 dec += pv < 0
             n = len(emp_avgs)
@@ -240,7 +284,8 @@ def interests(con, frag, params, q, cycle_id):
         for i in range(0, len(ids), 500):
             chunk = ids[i:i + 500]
             for r in rows(con, sql % ",".join("?" * len(chunk)), chunk):
-                c[r["code"]] = c.get(r["code"], 0) + r["n"]
+                if r["code"]:   # skipped answers are not counted
+                    c[r["code"]] = c.get(r["code"], 0) + r["n"]
         return sorted([{"code": k, "n": v} for k, v in c.items()], key=lambda x: (-x["n"], x["code"]))
     return {
         "n": len(ids),
@@ -263,6 +308,8 @@ def mastery(con, frag, params, q, cycle_id):
     total = {"current": {l: 0 for l in LEVELS}, "target": {l: 0 for l in LEVELS}, "moving_up": 0, "n": 0}
     for r in sorted(base, key=lambda r: r["department_code"]):
         p = prof[r["assessment_id"]]
+        if not (p["current_level"] and p["target_level"]):
+            continue
         g = groups.setdefault(r["department_code"], {"key": r["department_code"], "n": 0,
                                                      "current": {l: 0 for l in LEVELS}, "target": {l: 0 for l in LEVELS},
                                                      "moving_up": 0})

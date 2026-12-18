@@ -4,8 +4,8 @@ import { get, post, del, onSessionChange } from "../api.js";
 import { esc, fmt, options, cycleLabel, boxChip, BOX_ORDER, toast, errMsg, combobox, nineBoxGrid, boxTone } from "../ui.js";
 import { lineChart, stackedBars, heat, heatLegend } from "../charts.js";
 
-const TABS = ["distribution", "culture", "pipeline", "risk", "trend"];
-const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores" };
+const TABS = ["distribution", "culture", "pipeline", "risk", "trend", "contribution"];
+const st = { cycle: null, by: "outlet", grain: "Q", trendView: "scores", cf: {} };
 let scopeEmployees = null;
 onSessionChange(() => { st.cycle = null; scopeEmployees = null; });
 
@@ -29,7 +29,7 @@ export async function renderDashboard(main, [tab], ctx) {
 
   main.innerHTML = `
     <div class="page-head"><h1>${esc(t("nav.dashboards"))}</h1>
-      <div class="filters">${tab === "trend" ? grainCtl : cycleCtl}${tab === "distribution" || tab === "culture" ? byCtl : ""}</div></div>
+      <div class="filters">${tab === "trend" ? grainCtl : cycleCtl}${tab === "distribution" || tab === "culture" ? byCtl : ""}${tab === "contribution" ? cfFilters(meta) : ""}</div></div>
     <nav class="tabs" role="tablist">${TABS.map((x) => `<a role="tab" href="#/dash/${x}" class="${x === tab ? "on" : ""}" aria-selected="${x === tab}">${esc(t("dash." + x))}</a>`).join("")}</nav>
     <div id="dash"><p class="muted pad">${esc(t("common.loading"))}</p></div>
     <p class="note">${esc(t("common.official_note"))}</p>`;
@@ -47,6 +47,74 @@ export async function renderDashboard(main, [tab], ctx) {
   if (tab === "pipeline") return pipeline(el, await get("/api/dashboard/pipeline?" + q), ctx, main);
   if (tab === "risk") return risk(el, await get("/api/dashboard/risk?" + q), ctx, main);
   if (tab === "trend") return trend(el, await get("/api/dashboard/trend?grain=" + st.grain));
+  if (tab === "contribution") {
+    main.querySelectorAll("[data-cf]").forEach((s) => s.onchange = () => { st.cf[s.dataset.cf] = s.value; renderDashboard(main, [tab], ctx); });
+    const extra = Object.entries(st.cf).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+    return contribution(el, await get(`/api/dashboard/contribution?cycle_id=${st.cycle}${extra}`), label);
+  }
+}
+
+// ---------------------------------------------------------------- 6. Talent Contribution & Growth (V3.2 8, V3.1 8)
+function cfFilters(meta) {
+  const sel = (k, label, list) => `<label>${esc(label)}<select class="input" data-cf="${k}">${options(list, st.cf[k] || "", null)}</select></label>`;
+  return sel("outlet_id", t("common.outlet"), meta.outlets.map((o) => ({ value: o.id, label: o.name })))
+    + sel("department_id", t("common.department"), meta.departments.map((d) => ({ value: d.id, label: t("department." + d.code) })))
+    + sel("position_code", t("common.position"), meta.positions.map((p) => ({ value: p.code, label: t("position." + p.code) })))
+    + sel("reviewer_type", t("common.reviewer_type"), meta.reviewer_types.map((r) => ({ value: r, label: t("reviewer." + r) })));
+}
+
+function hbars(items, total) {
+  const max = Math.max(1, ...items.map((x) => x.n));
+  return `<ul class="hbars">${items.map((x) => `<li><span class="hb-l">${esc(x.label)}</span>
+    <span class="hb-t"><i style="width:${(x.n / max) * 100}%"></i></span><b>${x.n}${total ? ` <small class="muted">${Math.round((100 * x.n) / total)}%</small>` : ""}</b></li>`).join("")}</ul>`;
+}
+
+function contribution(el, d, cycleText) {
+  const c = d.coverage, e = d.effectiveness, conf = d.confidence;
+  const confN = Object.values(conf).reduce((a, b) => a + b, 0);
+  const people = (list) => list.length ? `<ul class="plain cols2">${list.map((p) => `<li><a href="#/employee/${p.employee_id}">${esc(p.full_name)}</a></li>`).join("")}</ul>`
+    : `<p class="muted">${esc(t("common.none_yet"))}</p>`;
+  const sk = d.skills;
+  el.innerHTML = `<p class="muted">${esc(t("cg.sub"))}</p>
+    <div class="kpis">
+      <div class="kpi"><span>${esc(t("cg.coverage"))}</span><b>${c.pct == null ? "–" : c.pct + "%"}</b><small>${esc(t("cg.coverage.pct", { pct: c.pct ?? 0, n: c.with_evidence, total: c.assessments }))}</small></div>
+      <div class="kpi"><span>${esc(t("cg.eff.completed"))}</span><b>${e.completed}</b><small>${esc(t("cg.eff.started"))}: ${e.started} / ${e.plans}</small></div>
+      <div class="kpi"><span>${esc(t("cg.eff.achieved"))}</span><b>${e.achieved}</b><small>${esc(t("cg.eff.sustained"))}: ${e.sustained}</small></div>
+      <div class="kpi"><span>${esc(t("cg.mult"))}</span><b>${d.multiplication_n}</b><small>${esc(cycleText)}</small></div></div>
+    <div class="grid2">
+      <section class="card"><h2>8.1 ${esc(t("cg.coverage"))}</h2>
+        <h3>${esc(t("cg.levels"))}</h3>${hbars(Object.entries(c.levels).map(([k, n]) => ({ label: t("evlevel." + k), n })))}
+        <h3>${esc(t("cg.sources"))}</h3>${hbars(Object.entries(c.sources).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ label: t("v3.ev." + k), n })))}
+        <p class="muted small">${esc(t("brs.note"))}</p></section>
+      <section class="card"><h2>8.2 ${esc(t("cg.value"))}</h2>
+        <p>${esc(t("cg.value.avg"))}: <b>${d.value_creation.avg == null ? "–" : d.value_creation.avg.toFixed(2)}</b> <small class="muted">(n=${d.value_creation.n})</small></p>
+        <h3>${esc(t("cg.value.outcomes"))}</h3>${hbars(Object.entries(d.value_creation.outcomes).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ label: t("valout." + k), n })))}
+        <h3>${esc(t("cg.value.ev_outcomes"))}</h3>${hbars(Object.entries(d.value_creation.evidence_outcomes).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ label: t("evoutcome." + k), n })))}
+        <p class="small">${esc(t("cg.value.plans", { n: d.value_creation.plans, d: d.value_creation.plans_done }))}</p>
+        <p class="muted small">${esc(t("cg.value.unverified"))}</p></section>
+      <section class="card"><h2>8.3 ${esc(t("cg.mult"))} <small class="muted">${esc(t("cg.n_people", { n: d.multiplication_n }))}</small></h2>
+        <p class="muted small">${esc(t("cg.mult.note"))}</p>${people(d.multiplication)}</section>
+      <section class="card"><h2>8.4 ${esc(t("cg.sustained"))} <small class="muted">${esc(t("cg.n_people", { n: d.sustained_n }))}</small></h2>
+        <p class="muted small">${esc(t("cg.sustained.note"))}</p>${people(d.sustained)}</section>
+      <section class="card"><h2>8.5 ${esc(t("cg.eff"))}</h2>
+        ${hbars([["cg.eff.started", e.started], ["cg.eff.completed", e.completed], ["cg.eff.achieved", e.achieved], ["cg.eff.sustained", e.sustained]].map(([k, n]) => ({ label: t(k), n })), e.plans)}
+        <h3>${esc(t("verify.status"))}</h3>${hbars(["NOT_STARTED", "NO_IMPROVEMENT", "PARTIAL", "ACHIEVED", "SUSTAINED"].map((k) => ({ label: t("verify." + k), n: e.verification[k] || 0 })))}
+        <p class="muted small">${esc(t("verify.not_proof"))}</p></section>
+      <section class="card"><h2>8.6 ${esc(t("cg.conf"))} <small class="muted">${esc(t("v3.conf.provisional"))}</small></h2>
+        ${hbars(["HIGH", "MEDIUM", "LOW", "INSUFFICIENT"].map((k) => ({ label: t("v3.conf." + k), n: conf[k] })), confN)}
+        ${d.needs_review.length ? `<h3>${esc(t("cg.conf.review"))}</h3>${people(d.needs_review)}` : ""}</section>
+      <section class="card"><h2>${esc(t("cg.happy"))} <small class="muted">${esc(t("happy.purpose"))}</small></h2>
+        <p class="muted small">${esc(t("cg.happy.note"))}</p>
+        ${d.three_happiness.map((a) => `<h3>${esc(t("happy." + a.code))} <small class="muted">${a.n}</small></h3>
+          ${hbars(a.components.map((x) => ({ label: t(`happy.${a.code}.${x.code}`), n: x.n })))}`).join("")}
+        <p class="muted small">${esc(t("plan.not_scored"))}</p></section>
+      <section class="card"><h2>${esc(t("cg.mm"))}</h2><p class="muted small">${esc(t("cg.mm.note"))}</p>
+        ${d.master_many.length ? `<table class="tbl tbl-tight"><tbody>${d.master_many.map((r) => `<tr><td>${esc(r.bucket)}</td><td class="num"><b>${r.avg.toFixed(2)}</b></td><td class="num muted">n=${r.n}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">${esc(t("common.none_yet"))}</p>`}
+        ${sk ? `<h3>${esc(t("cg.skills"))}</h3>${sk.suppressed ? `<p class="muted">${esc(t("cg.skills.hidden", { m: 5 }))}</p>`
+          : `<h4>${esc(t("cg.skills.core"))}</h4>${hbars(Object.entries(sk.core_progress).map(([k, n]) => ({ label: k === "NONE" ? t("h.not_answered") : t("v3.progress." + k), n })))}
+             <h4>${esc(t("cg.skills.many"))}</h4>${hbars(Object.entries(sk.skill_progress).map(([k, n]) => ({ label: k === "NONE" ? t("h.not_answered") : t("v3.progress." + k), n })))}`}
+          <p class="muted small">${esc(t("cg.skills.more"))} <a href="#/happy/heatmap">→</a></p>` : ""}</section>
+    </div>`;
 }
 
 // ---------------------------------------------------------------- 1. distribution

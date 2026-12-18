@@ -40,7 +40,7 @@ def preview(con, payload):
     return res
 
 
-def validate(con, payload, require_evidence=True):
+def validate(con, payload, require_evidence=True, version=None):
     errs = {}
     def need(field, sql, args):
         if not payload.get(field) or not one(con, sql, args):
@@ -55,14 +55,16 @@ def validate(con, payload, require_evidence=True):
     for f in ("biggest_strength", "biggest_development"):   # one of the 17 approved competencies (archived codes refused)
         if payload.get(f) not in qn.STRENGTH_OPTIONS:
             errs[f] = "required"
-    for f in ("outstanding_example", "development_example"):
+    for f in ("outstanding_example", "development_example", "value_evidence"):
         v = payload.get(f) or ""
         if len(v) > qn.TEXT_FIELD_MAX:
             errs[f] = "too_long"
+    if payload.get("value_outcome") and payload["value_outcome"] not in qn.VALUE_OUTCOMES:
+        errs["value_outcome"] = "invalid"
     pos = position_row(con, payload.get("position_code") or "")
     answers = payload.get("answers") or {}
     if pos:
-        for q in qn.questions_for(pos["code"], job_title(con, payload.get("employee_id"))):
+        for q in qn.questions_for(pos["code"], job_title(con, payload.get("employee_id")), version):
             if answers.get(q) not in qn.RATING_VALUES:
                 errs["q." + q] = "required"
             else:
@@ -72,7 +74,7 @@ def validate(con, payload, require_evidence=True):
                     errs["ev." + q] = "required"
                 elif len(note) > qn.EVIDENCE_NOTE_MAX:
                     errs["ev." + q] = "too_long"
-                elif ev.get("type") and ev.get("type") not in qn.EVIDENCE_TYPES:
+                elif any(ev.get(k) and ev.get(k) not in allowed for k, allowed in qn.EVIDENCE_FIELDS.items()):
                     errs["ev." + q] = "invalid"
     # Section 3.0 (Self only) — validated and stored separately; never part of talent scoring
     errs.update(growth.validate(payload.get("reviewer_type"), payload.get("growth")))
@@ -94,36 +96,43 @@ def get_or_create_cycle(con, year, period):
 
 
 def save(con, payload, reviewer_employee_id, user_id, submitted_at=None, refresh=True, require_evidence=True,
-         supersedes=None):
+         supersedes=None, version=None):
     """Validate, score and store one submitted assessment. Returns new assessment id.
     supersedes: id of a reopened assessment this one replaces (the old row is kept, marked superseded)."""
-    pos = validate(con, payload, require_evidence)
+    # version: only for imports / demo history of an ARCHIVED questionnaire; the API always uses the live one
+    version = version if version in qn.ARCHIVE else None
+    pos = validate(con, payload, require_evidence, version)
     cycle_id = get_or_create_cycle(con, payload["year"], payload["period"])
     rs = role_set_for(con, payload)
-    codes = qn.questions_for(pos["code"], job_title(con, payload.get("employee_id")))
+    codes = qn.questions_for(pos["code"], job_title(con, payload.get("employee_id")), version)
     answers = payload["answers"]
     ts = submitted_at or now()
     cur = con.execute("""
         INSERT INTO assessments(cycle_id, employee_id, reviewer_employee_id, reviewer_type, outlet_id,
             department_id, position_code, role_set, biggest_strength, biggest_development, outstanding_example,
-            development_example, status, created_by_user_id, submitted_at, questionnaire_version)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?,?)""", (
+            development_example, status, created_by_user_id, submitted_at, questionnaire_version, value_outcome,
+            value_evidence)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'SUBMITTED',?,?,?,?,?)""", (
         cycle_id, int(payload["employee_id"]), reviewer_employee_id, payload["reviewer_type"],
         int(payload["outlet_id"]), int(payload["department_id"]), payload["position_code"], rs,
         payload["biggest_strength"], payload["biggest_development"],
         (payload.get("outstanding_example") or "").strip() or None,
-        (payload.get("development_example") or "").strip() or None, user_id, ts, current_version(con)))
+        (payload.get("development_example") or "").strip() or None, user_id, ts, version or current_version(con),
+        # value-creation outcome only applies when Value Creation (P05) is the primary strength
+        payload.get("value_outcome") if payload["biggest_strength"] == "P05" else None,
+        ((payload.get("value_evidence") or "").strip() or None) if payload["biggest_strength"] == "P05" else None))
     aid = cur.lastrowid
     ev = payload.get("evidence") or {}
     def evf(q, k):
         e = ev.get(q) or {}
-        if k == "type":
-            return e.get("type") if e.get("type") in qn.EVIDENCE_TYPES else None
+        if k in qn.EVIDENCE_FIELDS:
+            return e.get(k) if e.get(k) in qn.EVIDENCE_FIELDS[k] else None
         return (e.get("note") or "").strip() or None
     con.executemany(
-        """INSERT INTO responses(assessment_id, question_code, rating_code, rating_value, evidence_type, evidence_note)
-           VALUES (?,?,?,?,?,?)""",
-        [(aid, q, answers[q], qn.RATING_VALUES[answers[q]], evf(q, "type"), evf(q, "note")) for q in codes])
+        """INSERT INTO responses(assessment_id, question_code, rating_code, rating_value, evidence_type, evidence_note,
+           evidence_level, evidence_action, evidence_outcome) VALUES (?,?,?,?,?,?,?,?,?)""",
+        [(aid, q, answers[q], qn.RATING_VALUES[answers[q]], evf(q, "type"), evf(q, "note"), evf(q, "level"),
+          evf(q, "action"), evf(q, "outcome")) for q in codes])
     if supersedes:
         con.execute("UPDATE assessments SET superseded_by = ? WHERE id = ?", (aid, supersedes))
     ratings = ratings_from_codes(answers, codes)
@@ -151,8 +160,9 @@ def write_scores(con, aid, res):
     con.executemany("INSERT INTO culture_scores(assessment_id, dimension, score, items_rated) VALUES (?,?,?,?)",
                     [(aid, d, v["score"], v["items_rated"]) for d, v in res["culture"].items()])
     con.execute("""INSERT OR REPLACE INTO talent_scores(assessment_id, mindset, passion, ability, leadership,
-                   area_manager, a8, mindset_level, passion_level, ability_level) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                (aid, t["mindset"], t["passion"], t["ability"], None, None, t["a8"],
+                   area_manager, a8, master_many, value_creation, mindset_level, passion_level, ability_level)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (aid, t["mindset"], t["passion"], t["ability"], None, None, t["a8"], t.get("master_many"), t.get("value_creation"),
                  t["mindset_level"], t["passion_level"], t["ability_level"]))
     con.execute("""INSERT OR REPLACE INTO nine_box_results(assessment_id, box_code, core_gate_passed,
                    core_gate_fail_reasons, culture_risk, severe_culture_risk, culture_risk_reasons)
@@ -174,10 +184,13 @@ def detail(con, aid):
         WHERE a.id = ?""", (aid,))
     if not a:
         return None
-    resp = rows(con, "SELECT question_code, rating_code, evidence_type, evidence_note FROM responses WHERE assessment_id = ?", (aid,))
+    resp = rows(con, """SELECT question_code, rating_code, evidence_type, evidence_note, evidence_level, evidence_action,
+                        evidence_outcome FROM responses WHERE assessment_id = ?""", (aid,))
     a["responses"] = {r["question_code"]: r["rating_code"] for r in resp}
-    a["evidence"] = {r["question_code"]: {"type": r["evidence_type"], "note": r["evidence_note"]}
-                     for r in resp if r["evidence_type"] or r["evidence_note"]}
+    a["evidence"] = {r["question_code"]: {"type": r["evidence_type"], "note": r["evidence_note"], "level": r["evidence_level"],
+                                          "action": r["evidence_action"], "outcome": r["evidence_outcome"]}
+                     for r in resp if any(r[k] for k in ("evidence_type", "evidence_note", "evidence_level",
+                                                          "evidence_action", "evidence_outcome"))}
     a["communication"] = scoring.communication({r["question_code"]: qn.RATING_VALUES.get(r["rating_code"]) for r in resp})
     a["culture"] = {r["dimension"]: r["score"] for r in
                     rows(con, "SELECT dimension, score FROM culture_scores WHERE assessment_id = ?", (aid,))}
@@ -190,4 +203,6 @@ def detail(con, aid):
     t = a["talent"] or {}
     a["role_standard"] = scoring.role_standard(a["position_code"], t.get("mindset"), t.get("passion"))
     a["growth"] = growth.load(con, aid) if a["reviewer_type"] == "SELF" else None
+    if a["growth"]:
+        a["growth"]["summary"] = growth.summary(a["growth"])
     return a

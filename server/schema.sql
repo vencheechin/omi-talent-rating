@@ -258,24 +258,31 @@ CREATE TABLE IF NOT EXISTS translations (
 CREATE TABLE IF NOT EXISTS wealth_responses (
     assessment_id   INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
     wealth_code     TEXT NOT NULL CHECK (wealth_code IN ('TIME','RELATIONSHIP','PHYSICAL','MENTAL','MONEY')),
-    satisfaction    INTEGER NOT NULL CHECK (satisfaction BETWEEN 1 AND 5),
-    progress_code   TEXT NOT NULL CHECK (progress_code IN ('SIG_WORSE','SLIGHT_WORSE','NO_CHANGE','IMPROVED','SIG_IMPROVED')),
-    priority_code   TEXT NOT NULL CHECK (priority_code IN ('HIGH','MEDIUM','LOW')),
+    -- V3.1: participation is voluntary, so every answer may be skipped (NULL)
+    satisfaction    INTEGER CHECK (satisfaction IS NULL OR satisfaction BETWEEN 1 AND 5),   -- W1 current
+    target          INTEGER CHECK (target IS NULL OR target BETWEEN 1 AND 5),               -- W2 12-month target
+    progress_code   TEXT CHECK (progress_code IS NULL OR progress_code IN ('SIG_WORSE','SLIGHT_WORSE','NO_CHANGE','IMPROVED','SIG_IMPROVED')),
+    priority_code   TEXT CHECK (priority_code IS NULL OR priority_code IN ('HIGH','MEDIUM','LOW')),
     PRIMARY KEY (assessment_id, wealth_code)
 );
 
 CREATE TABLE IF NOT EXISTS growth_profiles (
     assessment_id   INTEGER PRIMARY KEY REFERENCES assessments(id) ON DELETE CASCADE,
-    core_skill      TEXT NOT NULL,
-    current_level   TEXT NOT NULL CHECK (current_level IN ('APPRENTICE','GROWTH_MINDSET','VALUE_CREATOR','MASTERY')),
-    target_level    TEXT NOT NULL CHECK (target_level IN ('APPRENTICE','GROWTH_MINDSET','VALUE_CREATOR','MASTERY')),
-    priority_wealth TEXT NOT NULL,
-    priority_skill  TEXT NOT NULL
+    -- 一专 Master in One: primary expertise, current / target proficiency, progress (all optional, V3.1)
+    core_skill      TEXT,
+    current_level   TEXT CHECK (current_level IS NULL OR current_level IN ('APPRENTICE','GROWTH_MINDSET','VALUE_CREATOR','MASTERY')),
+    target_level    TEXT CHECK (target_level IS NULL OR target_level IN ('APPRENTICE','GROWTH_MINDSET','VALUE_CREATOR','MASTERY')),
+    core_progress   TEXT CHECK (core_progress IS NULL OR core_progress IN ('NOT_STARTED','IN_PROGRESS','DONE','FURTHER_IMPROVEMENT')),
+    priority_wealth TEXT,
+    priority_skill  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS growth_skills (
     assessment_id   INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
-    skill_code      TEXT NOT NULL,              -- "Additional skills I want to develop" (max 5)
+    skill_code      TEXT NOT NULL,              -- 多能 Skilled in Many: additional skills (max 5)
+    current_level   TEXT CHECK (current_level IS NULL OR current_level IN ('APPRENTICE','GROWTH_MINDSET','VALUE_CREATOR','MASTERY')),
+    target_level    TEXT CHECK (target_level IS NULL OR target_level IN ('APPRENTICE','GROWTH_MINDSET','VALUE_CREATOR','MASTERY')),
+    progress        TEXT CHECK (progress IS NULL OR progress IN ('NOT_STARTED','IN_PROGRESS','DONE','FURTHER_IMPROVEMENT')),
     PRIMARY KEY (assessment_id, skill_code)
 );
 
@@ -375,7 +382,17 @@ CREATE TABLE IF NOT EXISTS development_plans (
     action          TEXT NOT NULL CHECK (length(action) <= 200),
     responsible_employee_id INTEGER REFERENCES employees(id),
     target_date     TEXT,
-    progress        TEXT NOT NULL DEFAULT 'NOT_STARTED' CHECK (progress IN ('NOT_STARTED','IN_PROGRESS','DONE','ON_HOLD')),
+    -- Q5 改善进度 (V3.1); ON_HOLD kept only for older plans
+    progress        TEXT NOT NULL DEFAULT 'NOT_STARTED' CHECK (progress IN ('NOT_STARTED','IN_PROGRESS','DONE','FURTHER_IMPROVEMENT','ON_HOLD')),
+    contribution_area TEXT CHECK (contribution_area IS NULL OR contribution_area IN ('PERSONAL','CUSTOMER','COMPANY')),  -- Q1 主要贡献领域
+    contribution_component TEXT,                -- Q2 具体贡献项目 (one of the 15 Three Happiness components)
+    value_outcome   TEXT,                       -- strength = P05: main value-creation outcome (a claim, not proof)
+    value_evidence  TEXT CHECK (value_evidence IS NULL OR length(value_evidence) <= 200),
+    -- V3.2 6: at the next cycle, did the previous development priority improve? (reviewer's judgement + evidence)
+    verification    TEXT CHECK (verification IS NULL OR verification IN ('NOT_STARTED','NO_IMPROVEMENT','PARTIAL','ACHIEVED','SUSTAINED')),
+    verification_note TEXT CHECK (verification_note IS NULL OR length(verification_note) <= 200),
+    verified_cycle_id INTEGER REFERENCES review_cycles(id),
+    verified_by     INTEGER REFERENCES users(id),
     follow_up       TEXT CHECK (follow_up IS NULL OR length(follow_up) <= 200),
     approval        TEXT NOT NULL DEFAULT 'PROPOSED' CHECK (approval IN ('PROPOSED','APPROVED','REJECTED')),
     created_by      INTEGER REFERENCES users(id),

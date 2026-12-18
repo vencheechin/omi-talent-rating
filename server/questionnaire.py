@@ -31,7 +31,8 @@ QUESTIONS = {
     # V3.0 26-question universal set (HQ amendment, 17 Dec 2026): exact wording in i18n q.<code>
     "MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"],
     "PASSION": ["P1", "P2", "P3", "P4", "P5", "P6"],
-    "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"],
+    # V3.1 (HQ, 18 Dec 2026): A9 一专 Master in One, A10 多能 Skilled in Many -> 28 universal questions
+    "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"],
     "COMMUNICATION": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"],
     "ROLE_OIC": ["OIC1", "OIC2", "OIC3", "OIC4", "OIC5", "OIC6"],
     "ROLE_AREA_MANAGER": ["AM1", "AM2", "AM3", "AM4", "AM5", "AM6", "AM7", "AM8"],
@@ -62,12 +63,18 @@ RATING_VALUES = dict(RATING_SCALE)
 # Admin Portal creates the next version (questionnaire_versions); history keeps the old wording.
 VERSION = "2026.1"
 V3_VERSION_NOTE = "V3.0: 26 universal questions (M1-M12, P1-P6, A1-A8) + 1.4 Communication (C1-C7)"
+V31_VERSION_NOTE = "V3.1: 28 universal questions (A9 Master in One, A10 Skilled in Many added to Ability)"
+VERSION_NOTES = [V3_VERSION_NOTE, V31_VERSION_NOTE]   # applied in order, once each (db.migrate)
 # Earlier question sets, kept so old assessments show the wording and structure they were answered with.
 # Wording lives in i18n under qv.<version>.<code>.
 ARCHIVE = {
     "2026.1": {"MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6"],
                "PASSION": ["P1", "P2", "P3", "P4", "P5", "P6"],
                "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]},
+    # V3.0 26-question set (17 Dec 2026). A9 / A10 did not exist yet: its Ability = average A1-A8.
+    "2026.2": {"MINDSET": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"],
+               "PASSION": ["P1", "P2", "P3", "P4", "P5", "P6"],
+               "ABILITY": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"]},
 }
 ARCHIVE_CODES = sorted({q for v in ARCHIVE.values() for qs in v.values() for q in qs})
 # A Communication item rated 1 or 2 raises the communication risk flag (the behaviour "seriously harms staff happiness")
@@ -76,8 +83,38 @@ COMMUNICATION_RISK_MAX = 2
 # V3.0 6.2: evidence (a type and a short note) can be added to any question, any rating.
 # Optional everywhere (HQ decision, 17 Dec 2026): no rating requires it.
 EVIDENCE_REQUIRED = ()
+# V3.2 (Branding Direction 2.0): Behaviour -> Results -> Sustainable Impact. Four optional, mostly-dropdown
+# evidence fields per question. EVIDENCE CLASSIFICATIONS ONLY: never a score, never converted into a rating.
+EVIDENCE_LEVELS = ["BEHAVIOUR", "RESULT", "SUSTAINED", "INSUFFICIENT"]        # 证据类型
+EVIDENCE_ACTIONS = ["HELPING", "RECOGNISING", "FEEDBACK", "RESPECTFUL", "LONG_TERM", "OWNERSHIP", "SOLVING",
+                    "IMPROVING", "EXTRA_VALUE", "SHARING", "DEVELOPING", "SYSTEMS"]   # 实际表现
+EVIDENCE_OUTCOMES = ["EFFICIENCY", "QUALITY", "CUSTOMER", "TEAM_CAPABILITY", "LESS_WASTE", "COLLABORATION",
+                     "REUSABLE_METHOD", "INDEPENDENCE", "OPERATIONS", "OTHER_VERIFIABLE", "NO_RESULT"]   # 实际成果
+# 支持证据 (source). Codes kept from V3.0 so old evidence stays readable.
 EVIDENCE_TYPES = ["DIRECT_OBSERVATION", "KPI_RECORD", "CUSTOMER_FEEDBACK", "SOP_QUALITY_RECORD",
-                  "COACHING_TRAINING_RECORD", "PROJECT_RESULT", "OTHER_DOCUMENTED"]
+                  "COACHING_TRAINING_RECORD", "PROJECT_RESULT", "PEER_FEEDBACK", "SUBORDINATE_FEEDBACK",
+                  "OTHER_DOCUMENTED"]
+EVIDENCE_FIELDS = {"level": EVIDENCE_LEVELS, "action": EVIDENCE_ACTIONS, "outcome": EVIDENCE_OUTCOMES,
+                   "type": EVIDENCE_TYPES}
+# Evidence prompt (V3.2 9): a 1 or 5 opens the evidence panel. Still optional (HQ, 17-18 Dec 2026).
+EVIDENCE_PROMPT_RATINGS = ["1", "5"]
+# V3.2 3: five competencies with Behaviour / Results / Sustainable Impact guidance (i18n guide.<code>.<level>)
+KEY_COMPETENCIES = {"VALUE_CREATION": ["P6"], "MASTER_MANY": ["A9", "A10"], "PEOPLE_DEV": ["A8"],
+                    "SYSTEM_IMPROVEMENT": ["A7"], "CULTURE_INFLUENCE": ["M11", "M12"]}
+KEY_COMPETENCY_OF = {q: c for c, qs in KEY_COMPETENCIES.items() for q in qs}
+# V3.2 4: role-specific rating guidance (context only: no score). i18n rolefocus.<group>.<n>
+ROLE_FOCUS_GROUP = {"FOH": "FRONTLINE", "BOH": "FRONTLINE", "MOD": "FRONTLINE", "SUPERVISOR": "FRONTLINE",
+                    "OIC": "OIC", "AREA_MANAGER": "AREA_MANAGER", "HQ_MANAGER": "HQ_DIC", "DIC": "HQ_DIC"}
+ROLE_FOCUS_BY_TITLE = {"COO": "EXEC", "CMO": "EXEC"}
+
+
+def role_focus(position_code, job_title=None):
+    return ROLE_FOCUS_BY_TITLE.get(job_title or "") or ROLE_FOCUS_GROUP.get(position_code or "")
+
+
+# V3.1 4.3: when Value Creation (P05) is the primary strength: what was its main outcome? A claim, not proof.
+VALUE_OUTCOMES = ["CUSTOMER_EXPERIENCE", "SALES", "COSTS", "EFFICIENCY", "QUALITY", "PROCESSES", "TEAM_CAPABILITY",
+                  "INNOVATION", "OTHER"]
 EVIDENCE_NOTE_MAX = 200
 
 # Positions: code, rank, is_oic_or_above, is_area_manager
@@ -114,8 +151,13 @@ CYCLE_PERIODS = ["Q1", "Q2", "Q3", "Q4", "H1", "H2"]
 COMPETENCY_GROUPS = [
     ("MINDSET", ["M01", "M02", "M03", "M04", "M05", "M06"]),
     ("PASSION", ["P01", "P02", "P03", "P04", "P05"]),
-    ("ABILITY", ["A01", "A02", "A03", "A04", "A05", "A06"]),
+    ("ABILITY", ["A01", "A02", "A03", "A04", "A05", "A06", "A07"]),   # A07 一专多能 (V3.1)
 ]
+# Items behind each competency (for "previous vs current competency score" in development verification).
+COMPETENCY_ITEMS = {"M01": ["M1", "M2"], "M02": ["M3", "M4"], "M03": ["M5", "M6"], "M04": ["M7", "M8"],
+                    "M05": ["M9", "M10"], "M06": ["M11", "M12"], "P01": ["P1", "P2"], "P02": ["P3"], "P03": ["P4"],
+                    "P04": ["P5"], "P05": ["P6"], "A01": ["A1", "A3"], "A02": ["A2"], "A03": ["A4"],
+                    "A04": ["A5", "A6"], "A05": ["A7"], "A06": ["A8"], "A07": ["A9", "A10"]}
 STRENGTH_OPTIONS = [c for _g, cs in COMPETENCY_GROUPS for c in cs]
 # The earlier 12-option list: kept (inactive) so older assessments and plans still show their choice
 ARCHIVED_STRENGTH_OPTIONS = [
@@ -139,8 +181,12 @@ def sections_for(position_code, job_title=None):
     return COMMON_SECTIONS + ([role_section(rs)] if rs else [])
 
 
-def questions_for(position_code, job_title=None):
-    return [q for s in sections_for(position_code, job_title) for q in QUESTIONS[s]]
+def questions_for(position_code, job_title=None, version=None):
+    """Question codes in order. version: an archived questionnaire version (history / imports) uses its own
+    universal set; anything else uses the live set."""
+    arch = ARCHIVE.get(version or "")
+    return [q for s in sections_for(position_code, job_title)
+            for q in (arch.get(s, QUESTIONS[s]) if arch else QUESTIONS[s])]
 
 
 def universal_questions():

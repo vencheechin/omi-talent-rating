@@ -1,7 +1,8 @@
 // Employee profile: official score history, Nine Box movement and all visible assessments.
 import { t } from "../i18n.js";
 import { get } from "../api.js";
-import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf, bandChip } from "../ui.js";
+import { esc, fmt, boxChip, cycleLabel, posLabel, levelChip, levelOf, bandChip, fmtOr, compLabel } from "../ui.js";
+import { evidenceLine } from "./assessments.js";
 import { growthPanel } from "./happiness.js";
 import { orgPanel } from "./org.js";
 import { lineChart } from "../charts.js";
@@ -9,6 +10,7 @@ import { lineChart } from "../charts.js";
 export async function renderProfile(main, [id], ctx) {
   const [e, list, ts] = await Promise.all([get("/api/employees/" + id), get("/api/assessments?employee_id=" + id),
     get(`/api/employees/${id}/360`).catch(() => null)]);
+  const C = e.contribution || {};
   const x = e.trend.map((s) => s.bucket);
   const latest = e.trend[e.trend.length - 1];
   const rsGroup = ctx.meta.role_standard.group[e.position_code];
@@ -19,11 +21,13 @@ export async function renderProfile(main, [id], ctx) {
       <p class="muted">${e.manager_name ? esc(t("common.manager")) + ": " + esc(e.manager_name) + " · " : ""}${e.hire_date ? esc(t("common.hire_date")) + ": " + esc(e.hire_date) : ""}</p></div>
       <div class="head-r">${latest ? boxChip(Object.keys(latest.boxes).find((b) => latest.boxes[b])) : ""}
       <a class="btn" href="#/360/${e.id}">${esc(t("ts.view"))}</a></div></div>
-    <h2 class="panel-h"><span class="step step-h">1.0</span>${esc(t("pg.talent"))} <small class="muted">${esc(t("layer.1.note"))}</small></h2>
+    <h2 class="group-h">${esc(t("pf.growth_title"))}</h2>
+    <h2 class="panel-h"><span class="step step-h">1</span>${esc(t("pf.p1"))} <small class="muted">${esc(t("layer.1.note"))}</small></h2>
     ${latest ? `<div class="kpis">${["mindset", "passion", "ability"].map((k) => `<div class="kpi${below(k) ? " kpi-warn" : ""}"><span>${esc(t("talent." + k))}</span>
       <b>${fmt(latest[k])}</b><small>${bandChip(latest[k])} ${esc(latest.bucket)}</small>
       ${below(k) ? `<small class="warn-text">${esc(t("flag.BELOW_ROLE_STANDARD"))} (≥ ${rsMin.toFixed(1)})</small>` : ""}</div>`).join("")}
-      <div class="kpi"><span>${esc(t("report.nine_box"))}</span><b class="kpi-chip">${boxChip(Object.keys(latest.boxes).find((b) => latest.boxes[b]))}</b><small>${esc(latest.bucket)}</small></div></div>` : ""}
+      <div class="kpi"><span>${esc(t("report.nine_box"))}</span><b class="kpi-chip">${boxChip(Object.keys(latest.boxes).find((b) => latest.boxes[b]))}</b><small>${esc(latest.bucket)}</small></div>
+      ${confKpi(C.talent)}</div>` : ""}
     <div class="grid2 grid-wide">
       <section class="card"><h2>${esc(t("profile.trend"))}</h2>
         ${e.trend.length ? lineChart(["mindset", "passion", "ability"].map((k) => ({ key: k, label: t("talent." + k), values: e.trend.map((s) => s[k]) })), x, { min: 1, max: 5 })
@@ -37,11 +41,17 @@ export async function renderProfile(main, [id], ctx) {
           `<li>${esc(cycleLabel(p))}: ${esc(t("prole." + p.target_role))} · ${esc(t("readiness." + p.readiness))}</li>`).join("")}</ul>` : ""}
       </section>
     </div>
+    <h2 class="panel-h"><span class="step step-h">2</span>${esc(t("pf.p2"))}</h2>
+    ${capabilityPanel(C, e)}
     ${rolePanel(e)}
+    ${evidencePanel(C)}
+    ${devProgress(C)}
+    <h2 class="panel-h"><span class="step step-h">3</span>${esc(t("pf.p3"))} <small class="muted">${esc(t("happy.purpose"))}</small></h2>
+    ${contributionPanel(C)}
+    <h2 class="panel-h"><span class="step step-h">4</span>${esc(t("pf.p4"))} <small class="muted">${esc(t("h.section").replace(/^3\.0\s*/, ""))}</small></h2>
+    ${growthPanel(e.growth, e.growth_visible)}
     ${compare360(ts, e)}
     ${orgPanel(e.org)}
-    <h2 class="panel-h"><span class="step step-h">3.0</span>${esc(t("h.section").replace(/^3\.0\s*/, ""))}</h2>
-    ${growthPanel(e.growth, e.growth_visible)}
     <section class="card"><h2>${esc(t("profile.assessments"))}</h2>
       ${list.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.cycle"))}</th><th>${esc(t("common.reviewer_type"))}</th>
         <th class="hide-sm">${esc(t("common.reviewer"))}</th><th class="num">${esc(t("talent.mindset"))}</th><th class="num">${esc(t("talent.passion"))}</th>
@@ -50,6 +60,63 @@ export async function renderProfile(main, [id], ctx) {
           <td class="hide-sm">${a.reviewer_name ? esc(a.reviewer_name) : `<i class="muted">${esc(t("common.anonymous"))}</i>`}</td>
           <td class="num">${fmt(a.mindset)}</td><td class="num">${fmt(a.passion)}</td><td class="num">${fmt(a.ability)}</td><td>${boxChip(a.box_code)}</td></tr>`).join("")}
         </tbody></table></div>` : `<p class="muted">${esc(t("list.empty"))}</p>`}</section>`;
+}
+
+// ---------------------------------------------------------------- V3.1 / V3.2 panels
+function confKpi(tal) {
+  const c = tal && tal.confidence;
+  if (!c) return "";
+  return `<div class="kpi${c.needs_review ? " kpi-warn" : ""}"><span>${esc(t("v3.conf.title"))}</span><b class="conf conf-${(c.level || "").toLowerCase()}">${esc(t("v3.conf." + c.level))}</b>
+    <small>${esc(t("v3.conf.provisional"))}</small>${c.needs_review ? `<small class="warn-text">${esc(t("v3.conf.review"))}</small>` : ""}
+    ${Object.keys(c.factors || {}).length ? `<details class="conf-f"><summary>${esc(t("common.details"))}</summary><ul>${Object.entries(c.factors).map(([k, v]) =>
+      `<li>${esc(t("v3.conf.f." + k))}: <b>${v == null ? "–" : Math.round(v * 100) + "%"}</b></li>`).join("")}</ul></details>` : ""}</div>`;
+}
+
+function capabilityPanel(C, e) {
+  const cap = C.capability;
+  if (!cap) return `<section class="card"><p class="muted">${esc(t("pf.no_result"))}</p></section>`;
+  const K = ["VALUE_CREATION", "MASTER_MANY", "PEOPLE_DEV", "SYSTEM_IMPROVEMENT", "CULTURE_INFLUENCE"];
+  return `<section class="card"><div class="kpis">
+      <div class="kpi"><span>${esc(t("score.value_creation"))}</span><b>${fmtOr(cap.value_creation)}</b><small>${esc(t("score.value_creation.note"))}</small></div>
+      <div class="kpi"><span>${esc(t("score.master_many"))}</span><b>${fmtOr(cap.master_many)}</b><small>${esc(t("score.master_many.note"))}</small></div>
+      <div class="kpi"><span>${esc(t("pf.strengths"))}</span><b class="kpi-txt">${esc(compLabel(cap.strength))}</b></div>
+      <div class="kpi"><span>${esc(t("pf.dev_priority"))}</span><b class="kpi-txt">${esc(compLabel(cap.development))}</b></div></div>
+    <h3>${esc(t("pf.core_caps"))}</h3>
+    <ul class="bars">${K.map((k) => { const v = cap.key[k]; return `<li><span class="bars-l">${esc(t("keycomp." + k))}</span>
+      <span class="bars-t"><span class="bars-f lvl-bg-${(levelOf(v) || "none").toLowerCase()}" style="width:${v == null ? 0 : (v / 5) * 100}%"></span></span>
+      <span class="bars-v">${fmtOr(v)}</span></li>`; }).join("")}</ul>
+    <p class="muted small">${esc(t("report.version_calc", { v: cap.questionnaire_version, items: cap.master_many == null ? "A1–A8" : "A1–A10" }))}</p></section>`;
+}
+
+function evidencePanel(C) {
+  const ev = C.evidence || [];
+  return `<section class="card"><h2>${esc(t("pf.evidence"))}</h2><p class="muted small">${esc(t("pf.evidence_note"))}</p>
+    ${ev.length ? `<ul class="ev-list">${ev.map((x) => `<li><span class="nowrap muted">${esc(x.year + " " + x.period)} · ${esc(t("reviewer." + x.reviewer_type))}</span>
+      <span class="qc">${esc(x.question_code)}</span>${evidenceLine({ level: x.evidence_level, action: x.evidence_action, outcome: x.evidence_outcome, type: x.evidence_type, note: x.evidence_note })}</li>`).join("")}</ul>`
+      : `<p class="muted">${esc(t("pf.no_evidence"))}</p>`}</section>`;
+}
+
+function devProgress(C) {
+  const ps = C.plans || [];
+  return `<section class="card"><h2>${esc(t("pf.dev_progress"))}</h2>
+    ${ps.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.cycle"))}</th><th>${esc(t("v3.dev.area"))}</th>
+      <th>${esc(t("plan.q3"))}</th><th>${esc(t("plan.q5"))}</th><th class="num">${esc(t("pf.score_then_now"))}</th><th>${esc(t("verify.status"))}</th></tr></thead><tbody>
+      ${ps.map((p) => `<tr><td class="nowrap">${esc(p.year + " " + t("period." + p.period))}</td><td>${esc(compLabel(p.development_area))}</td>
+        <td>${esc(p.action)}</td><td>${esc(t("v3.progress." + p.progress))}</td>
+        <td class="num nowrap">${fmtOr(p.score_then)} → ${fmtOr(p.score_now)}</td>
+        <td>${p.verification ? `<span class="chip tone-${{ SUSTAINED: "g3", ACHIEVED: "g2", PARTIAL: "n1", NO_IMPROVEMENT: "r1", NOT_STARTED: "n0" }[p.verification]}">${esc(t("verify." + p.verification))}</span>
+          ${p.verification_note ? `<small class="sub">${esc(p.verification_note)}</small>` : ""}` : "–"}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted small">${esc(t("verify.not_proof"))}</p>` : `<p class="muted">${esc(t("pf.no_plans"))}</p>`}</section>`;
+}
+
+function contributionPanel(C) {
+  const ps = (C.plans || []).filter((p) => p.contribution_area);
+  return `<section class="card">${ps.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>${esc(t("common.cycle"))}</th>
+      <th>${esc(t("plan.q1"))}</th><th>${esc(t("plan.q2"))}</th><th>${esc(t("plan.q3"))}</th><th>${esc(t("plan.q5"))}</th></tr></thead><tbody>
+      ${ps.map((p) => `<tr><td class="nowrap">${esc(p.year + " " + t("period." + p.period))}</td><td><span class="chip tone-n1">${esc(t("happy." + p.contribution_area))}</span></td>
+        <td>${p.contribution_component ? esc(t(`happy.${p.contribution_area}.${p.contribution_component}`)) : "–"}</td>
+        <td>${esc(p.action)}</td><td>${esc(t("v3.progress." + p.progress))}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted small">${esc(t("plan.not_scored"))}</p>` : `<p class="muted">${esc(t("pf.no_plans"))}</p>`}</section>`;
 }
 
 // ---------------------------------------------------------------- 2.0 Role Effectiveness (separate from talent)

@@ -52,6 +52,23 @@ export function scoreTiles(talent) {
   return `<div class="tiles">${tile("mindset")}${tile("passion")}${tile("ability")}</div>`;
 }
 
+// V3.1 competency indicators beside the talent scores (not extra Nine-Box inputs)
+export function capabilityTiles(talent) {
+  if (!talent || (talent.value_creation == null && talent.master_many == null)) return "";
+  const tile = (k, v) => `<div class="tile tile-cap"><span class="tile-k">${esc(t("score." + k))}</span>
+      <span class="tile-sub">${esc(t("score." + k + ".note"))}</span><span class="tile-v">${fmtOr(v)}</span>${bandChip(v)}</div>`;
+  return `<div class="tiles tiles-2">${tile("value_creation", talent.value_creation)}${talent.master_many != null ? tile("master_many", talent.master_many) : ""}</div>`;
+}
+
+// V3.2 structured evidence, shown apart from the rating
+export function evidenceLine(ev) {
+  if (!ev) return "";
+  const parts = [ev.level && `<span class="brs-l brs-${ev.level.toLowerCase()}">${esc(t("evlevel." + ev.level))}</span>`,
+    ev.action && esc(t("evaction." + ev.action)), ev.outcome && esc(t("evoutcome." + ev.outcome)),
+    ev.type && `<span class="muted">${esc(t("v3.ev." + ev.type))}</span>`, ev.note && `<i>“${esc(ev.note)}”</i>`].filter(Boolean);
+  return parts.length ? `<div class="ev-line">${parts.join(" · ")}</div>` : "";
+}
+
 // Section 1.4 Communication: own score + risk flag, kept apart from Mindset / Passion / Ability
 export function commTile(c) {
   if (!c) return "";
@@ -128,6 +145,8 @@ export async function renderReport(main, [id], ctx) {
       <a class="btn" href="#/360/${a.employee_id}">${esc(t("ts.view"))}</a></div></div>
     <div class="grid2">
       <section class="card"><h2>${esc(t("report.talent"))}</h2>${scoreTiles(a.talent)}
+        <p class="muted small">${esc(t("report.version_calc", { v: a.questionnaire_version, items: arch && !(arch.ABILITY || []).includes("A9") ? "A1–A8" : "A1–A10" }))}</p>
+        ${capabilityTiles(a.talent)}
         ${commTile(a.communication)}
         ${roleTile(a.role)}
       </section>
@@ -135,6 +154,7 @@ export async function renderReport(main, [id], ctx) {
       <section class="card"><h2>${esc(t("report.culture"))}</h2>${cultureBars(a.culture)}</section>
       <section class="card">${roleStandard(a.role_standard && Object.assign({ _m: a.talent && a.talent.mindset, _p: a.talent && a.talent.passion }, a.role_standard))}${gateAndRisk(a.nine_box)}
         <h3>${esc(t("form.biggest_strength"))}</h3><p>${esc(compLabel(a.biggest_strength))}</p>
+        ${a.value_outcome ? `<p class="small">${esc(t("valout.q"))} <b>${esc(t("valout." + a.value_outcome))}</b>${a.value_evidence ? ` · ${esc(a.value_evidence)}` : ""}<br><span class="muted">${esc(t("valout.claim"))}</span></p>` : ""}
         <h3>${esc(t("form.biggest_development"))}</h3><p>${esc(compLabel(a.biggest_development))}</p>
         ${a.outstanding_example ? `<h3>${esc(t("form.outstanding_example"))}</h3><p class="quote">${esc(a.outstanding_example)}</p>` : ""}
         ${a.development_example ? `<h3>${esc(t("form.development_example"))}</h3><p class="quote">${esc(a.development_example)}</p>` : ""}
@@ -145,6 +165,7 @@ export async function renderReport(main, [id], ctx) {
       ${arch ? `<p class="muted">${esc(t("report.archived", { v: a.questionnaire_version }))}</p>` : ""}
       ${sections.map((s) => `<h3 class="sec-h">${esc(t("section.letter." + s.code))} · ${esc(t("section." + s.code))}</h3>
         <ol class="resp">${s.questions.map((q) => `<li><span class="qc">${q}</span><span class="qt">${esc(qText(q))}</span>
-          <span class="rv rv-${a.responses[q]}">${esc(a.responses[q] === "NO" ? t("rating.short.NO") : a.responses[q])}</span></li>`).join("")}</ol>`).join("")}
+          <span class="rv rv-${a.responses[q]}">${esc(a.responses[q] === "NO" ? t("rating.short.NO") : a.responses[q])}</span>
+          ${evidenceLine((a.evidence || {})[q])}</li>`).join("")}</ol>`).join("")}
     </section>`;
 }

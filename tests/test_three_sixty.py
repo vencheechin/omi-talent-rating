@@ -57,7 +57,8 @@ class GrowthIsSeparate(unittest.TestCase):
         import growth
         self.assertEqual(growth.validate("MANAGER", None), {})
         self.assertEqual(growth.validate("PEER", {"core_skill": "AI"}), {"growth": "not_allowed"})
-        self.assertIn("g.TIME.satisfaction", growth.validate("SELF", {}))
+        self.assertEqual(growth.validate("SELF", {}), {})            # V3.1: voluntary, every answer may be skipped
+        self.assertEqual(growth.validate("SELF", {"wealth": {"TIME": {"satisfaction": "9"}}}), {"g.TIME.satisfaction": "invalid"})
         ok = {"wealth": {w: {"satisfaction": "3", "progress": "NO_CHANGE", "priority": "LOW"} for w in growth.WEALTH},
               "core_skill": "AI", "current_level": "APPRENTICE", "target_level": "MASTERY",
               "skills": ["AI", "SALES"], "priority_wealth": "TIME", "priority_skill": "AI"}

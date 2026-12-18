@@ -112,7 +112,7 @@ def handle(method, path, auth, body):
     }
     if (me.can_view_dashboards) {
       paths.push(...["distribution", "culture", "pipeline", "risk"].map((d) => "/api/dashboard/" + d + "?" + rq + "&by=outlet"),
-        "/api/dashboard/trend?grain=Q", "/api/employees");
+        "/api/dashboard/trend?grain=Q", "/api/dashboard/contribution?" + rq, "/api/employees");
     }
     for (const p of paths) {
       await new Promise((r) => setTimeout(r, 0));

@@ -63,13 +63,14 @@ export function nineBoxGrid(active, counts) {
   let cells = "";
   BOX_GRID.forEach((row, ri) => row.forEach((b) => {
     const n = counts ? counts[b] || 0 : null;
-    cells += `<div class="nb-cell tone-${boxTone(b)}${active === b ? " is-active" : ""}${counts && !n ? " is-empty" : ""}">
+    // V3.1 6.4: the Low Mindset row is the Danger Zone (a warning only: no automatic employment action)
+    cells += `<div class="nb-cell tone-${boxTone(b)}${ri === 2 ? " nb-danger" : ""}${active === b ? " is-active" : ""}${counts && !n ? " is-empty" : ""}">
       <span class="nb-name">${esc(t("box." + b))}</span>${counts ? `<span class="nb-n">${n}</span>` : ""}</div>`;
   }));
   return `<div class="nb">
     <div class="nb-y"><span>${esc(t("box.axis_y"))} →</span></div>
     <div class="nb-ylv">${lv.map((l) => `<span>${esc(t("level." + l))}</span>`).join("")}</div>
-    <div class="nb-grid">${cells}</div>
+    <div class="nb-grid">${cells}<span class="nb-danger-tag" title="${esc(t("nb.danger_note"))}">⚠ ${esc(t("nb.danger"))}</span></div>
     <div></div><div></div>
     <div class="nb-xlv">${[...lv].reverse().map((l) => `<span>${esc(t("level." + l))}</span>`).join("")}</div>
     <div></div><div></div><div class="nb-x">${esc(t("box.axis_x"))} →</div>

@@ -44,9 +44,11 @@ class Questionnaire26(unittest.TestCase):
         app.open_db(":memory:", seed_if_empty=True)
         cls.con = app.CON
 
-    def test_01_exactly_26_universal(self):
-        self.assertEqual(len(qn.universal_questions()), 26)
-        self.assertEqual(len(set(qn.universal_questions())), 26)
+    def test_01_exactly_28_universal(self):
+        # V3.1 (18 Dec 2026): 26 + A9 / A10 = 28; the 26-question set lives on as archived version 2026.2
+        self.assertEqual(len(qn.universal_questions()), 28)
+        self.assertEqual(len(set(qn.universal_questions())), 28)
+        self.assertEqual(sum(len(v) for v in qn.ARCHIVE["2026.2"].values()), 26)
 
     def test_02_wording(self):
         for q in qn.universal_questions():
@@ -64,7 +66,7 @@ class Questionnaire26(unittest.TestCase):
     def test_03_to_05_section_sizes(self):
         self.assertEqual(qn.QUESTIONS["MINDSET"], ["M%d" % i for i in range(1, 13)])
         self.assertEqual(qn.QUESTIONS["PASSION"], ["P%d" % i for i in range(1, 7)])
-        self.assertEqual(qn.QUESTIONS["ABILITY"], ["A%d" % i for i in range(1, 9)])
+        self.assertEqual(qn.QUESTIONS["ABILITY"], ["A%d" % i for i in range(1, 11)])
         self.assertEqual(scoring.TALENT_DIMENSIONS["mindset"], qn.QUESTIONS["MINDSET"])
         self.assertEqual(scoring.TALENT_DIMENSIONS["passion"], qn.QUESTIONS["PASSION"])
         self.assertEqual(scoring.TALENT_DIMENSIONS["ability"], qn.QUESTIONS["ABILITY"])
@@ -95,9 +97,9 @@ class Questionnaire26(unittest.TestCase):
         self.assertIn("A8", res["nine_box"]["core_gate_fail_reasons"])
 
     def test_08_a9_replaced(self):
-        self.assertNotIn("A9", qn.ALL_QUESTIONS)
-        self.assertNotIn("A9", sum(scoring.TALENT_DIMENSIONS.values(), []))
-        self.assertNotIn("q.A9", EN)
+        # the old A9 (talent development, 2026.1) became A8; V3.1 reuses the code A9 for 一专 Master in One
+        self.assertEqual(EN["qv.2026.1.A9"], "Helps other people improve capability and performance.")
+        self.assertEqual(ZH["q.A9"], "该员工在至少一项核心专业领域具备扎实能力，能够独立处理相关工作问题。")
         self.assertEqual(scoring.CORE_DEV_ITEM, "A8")
         self.assertEqual(EN["qt.A8"], "Talent Development")
         self.assertEqual(ZH["qt.A8"], "人才培养")
@@ -117,7 +119,7 @@ class Questionnaire26(unittest.TestCase):
         return d
 
     def test_09_history_recoverable(self):
-        self.assertEqual(db.one(self.con, "SELECT active FROM questions WHERE code = 'A9'")["active"], 0)
+        self.assertEqual(db.one(self.con, "SELECT active FROM questions WHERE code = 'A9'")["active"], 1)   # V3.1 A9
         vers = {r["version"]: r["status"] for r in db.rows(self.con, "SELECT version, status FROM questionnaire_versions")}
         self.assertEqual(vers["2026.1"], "RETIRED")
         self.assertIn("ACTIVE", vers.values())
@@ -144,7 +146,7 @@ class Questionnaire26(unittest.TestCase):
     def test_10_sections_2_and_3(self):
         self.assertEqual(qn.questions_for("OIC")[-6:], qn.QUESTIONS["ROLE_OIC"])
         self.assertEqual(qn.questions_for("DIC")[-8:], qn.QUESTIONS["ROLE_DIC"])
-        self.assertEqual(qn.questions_for("FOH")[:26], qn.universal_questions())
+        self.assertEqual(qn.questions_for("FOH")[:28], qn.universal_questions())
         n = db.one(self.con, """SELECT COUNT(*) AS n FROM growth_profiles g JOIN assessments a ON a.id = g.assessment_id
                                 WHERE a.reviewer_type != 'SELF'""")["n"]
         self.assertEqual(n, 0)
@@ -167,8 +169,8 @@ class Questionnaire26(unittest.TestCase):
                                 WHERE e.full_name NOT LIKE '%(Demo)%'""")["n"]
         self.assertEqual(n, 0)
         n = db.one(self.con, """SELECT COUNT(DISTINCT question_code) AS n FROM responses x
-                                WHERE x.question_code IN (%s)""" % ",".join("?" * 26), qn.universal_questions())["n"]
-        self.assertEqual(n, 26)                                     # demo uses all 26
+                                WHERE x.question_code IN (%s)""" % ",".join("?" * 28), qn.universal_questions())["n"]
+        self.assertEqual(n, 28)                                     # demo uses all 28
         boxes = {r["box_code"] for r in db.rows(self.con, """SELECT box_code FROM v_official_results
                  WHERE cycle_id = (SELECT id FROM review_cycles WHERE status = 'CLOSED' ORDER BY start_date DESC LIMIT 1)""")}
         self.assertEqual(boxes, set(scoring.NINE_BOX.values()))   # every Nine-Box category is shown
@@ -192,13 +194,13 @@ class StrengthFramework(unittest.TestCase):
         cls.con = app.CON
 
     def test_framework(self):
-        self.assertEqual([(g, len(cs)) for g, cs in qn.COMPETENCY_GROUPS], [("MINDSET", 6), ("PASSION", 5), ("ABILITY", 6)])
-        self.assertEqual(len(qn.STRENGTH_OPTIONS), 17)
+        self.assertEqual([(g, len(cs)) for g, cs in qn.COMPETENCY_GROUPS], [("MINDSET", 6), ("PASSION", 5), ("ABILITY", 7)])
+        self.assertEqual(len(qn.STRENGTH_OPTIONS), 18)   # 17 + A07 一专多能 (V3.1)
         zh = {c: ZH["comp." + c] for c in qn.STRENGTH_OPTIONS}
         self.assertEqual(zh, {"M01": "利他", "M02": "感恩", "M03": "成长型思维", "M04": "非暴力沟通", "M05": "长期主义",
                               "M06": "文化传播", "P01": "主动性", "P02": "责任担当", "P03": "坚持执行", "P04": "持续改善",
                               "P05": "价值创造", "A01": "岗位专业能力", "A02": "工作交付能力", "A03": "问题解决能力",
-                              "A04": "学习与适应能力", "A05": "系统改善能力", "A06": "人才培养能力"})
+                              "A04": "学习与适应能力", "A05": "系统改善能力", "A06": "人才培养能力", "A07": "一专多能"})
         self.assertEqual([EN["comp." + c] for c in ("M04", "P03", "A04", "A06")],
                          ["Nonviolent Communication", "Perseverance", "Learning & Adaptability", "People Development"])
         self.assertEqual(ZH["form.biggest_development"], "最重要的发展领域")

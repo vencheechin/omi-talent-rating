@@ -160,6 +160,9 @@ def meta(con, user, q, body, args):
         "years": list(range(2024, 2031)),
         "latest_released_cycle_id": latest_released_cycle_id(con),
         "evidence_types": qn.EVIDENCE_TYPES, "evidence_required": list(qn.EVIDENCE_REQUIRED),
+        "evidence_fields": qn.EVIDENCE_FIELDS, "evidence_prompt": qn.EVIDENCE_PROMPT_RATINGS,
+        "key_competencies": qn.KEY_COMPETENCIES, "value_outcomes": qn.VALUE_OUTCOMES,
+        "dev_verification": workflow.VERIFICATION, "dev_progress": workflow.PROGRESS,
         "evidence_max": qn.EVIDENCE_NOTE_MAX,
         "cycles": rows(con, """SELECT c.id, c.year, c.period, c.status, c.results_released, c.start_date, c.end_date,
                                (SELECT COUNT(*) FROM assessments a WHERE a.cycle_id = c.id) AS n
@@ -236,6 +239,8 @@ def employee(con, user, q, body, args):
         AND (? OR c.results_released = 1)
         ORDER BY c.start_date, a.id""", (eid, 1 if full else 0))
     e["role_set"] = qn.role_set(e["position_code"], e["job_title"])
+    import contribution
+    e["contribution"] = contribution.profile(con, eid, released_only=not full)   # V3.1 panels 1-3, V3.2 section
     return e
 
 
@@ -423,6 +428,19 @@ def dash_trend(con, user, q, body, args):
         raise HttpError(400, "bad_parameter", {"param": "grain"})
     return analytics.trends(con, access.scope_employee_ids(con, user), grain,
                             released_only=not perms.has(con, user, "VIEW_ORG"))
+
+
+@route("GET", "/api/dashboard/contribution")
+def dash_contribution(con, user, q, body, args):
+    """V3.2 8 Talent Contribution & Growth (+ V3.1 8.1, 8.3, 8.4). Authorised scope only."""
+    need_dash(con, user)
+    import contribution
+    frag, params = access.scope_sql(access.scope_employee_ids(con, user), "a.employee_id")
+    cyc = int_arg(q, "cycle_id") if (q.get("cycle_id") or [""])[0] != "all" else None
+    if (q.get("cycle_id") or [""])[0] != "all":
+        cyc = _cycle(con, q, user)
+    _s, hok = access.happiness_aggregate_scope(con, user)
+    return contribution.dashboard(con, frag, params, q, cyc, hok, access.HAPPINESS_MIN_GROUP)
 
 
 # ---------------------------------------------------------------- personal happiness dashboards

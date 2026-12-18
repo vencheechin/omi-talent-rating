@@ -15,18 +15,18 @@ import three_sixty  # noqa: E402
 class Layers(unittest.TestCase):
     def test_everyone_gets_same_universal_questions(self):
         base = qn.universal_questions()
-        self.assertEqual(len(base), 26)
-        self.assertEqual([len(qn.QUESTIONS[s]) for s in qn.UNIVERSAL_SECTIONS], [12, 6, 8])
+        self.assertEqual(len(base), 28)
+        self.assertEqual([len(qn.QUESTIONS[s]) for s in qn.UNIVERSAL_SECTIONS], [12, 6, 10])
         for pos, *_ in qn.POSITIONS:
-            self.assertEqual(qn.questions_for(pos)[:26], base)
+            self.assertEqual(qn.questions_for(pos)[:28], base)
 
     def test_role_sets(self):
         self.assertEqual(qn.role_set("OIC"), "OIC")
         self.assertEqual(qn.role_set("EXECUTIVE", "COO"), "COO")
         self.assertEqual(qn.role_set("EXECUTIVE", "CMO"), "CMO")
         self.assertIsNone(qn.role_set("FOH"))
-        self.assertEqual(len(qn.questions_for("DIC")), 26 + 7 + 8)
-        self.assertEqual(len(qn.questions_for("FOH")), 26 + 7)
+        self.assertEqual(len(qn.questions_for("DIC")), 28 + 7 + 8)
+        self.assertEqual(len(qn.questions_for("FOH")), 28 + 7)
 
     def test_communication_is_separate(self):
         base = {q: 4 for q in qn.universal_questions()}
