@@ -2,7 +2,10 @@
 
 Owns: org units (company / department / sub-department, in the `departments` table), reporting
 lines (employees.manager_id), functions and who is In-Charge / 2nd In-Charge / Successor.
-Master data: org/org_chart.json (transcribed from "OMI Group Org Chart 020226.pdf").
+Master data: the separate OMI Org Chart system (Desktop/Claude Folder/OMI Org Chart, data/org_chart.json),
+which every OMI ERP module reads. org/org_chart.json is this module's synced copy, used where the master is
+not reachable (the GitHub Pages build, another computer). Refresh it with:  python3 server/orgchart.py --sync
+(tools/build_pages.py does this before every build). Never edit org/org_chart.json by hand.
 
 Other modules (talent assessments, 360, Personal Happiness, dashboards, future apps) must read
 structure through the helpers here, not by walking tables themselves:
@@ -14,14 +17,44 @@ structure through the helpers here, not by walking tables themselves:
     responsibilities(con, emp_id)  functions a person is in charge of / 2nd / successor for
     chart(con)                     the whole chart for display or export
 
-Re-import after editing the JSON:  python3 server/orgchart.py --db data/omi.db
+Re-import after the master changes:  python3 server/orgchart.py --sync --db data/omi.db
 """
 import json
 import os
 
 from db import ROOT, one, rows
 
-CHART_FILE = os.path.join(ROOT, "org", "org_chart.json")
+COPY_FILE = os.path.join(ROOT, "org", "org_chart.json")   # synced copy (shipped with the online build)
+# The master, in the OMI Org Chart system. OMI_ORG_CHART overrides where it lives.
+MASTER_FILE = os.environ.get("OMI_ORG_CHART") or os.path.normpath(
+    os.path.join(ROOT, "..", "..", "OMI Org Chart", "data", "org_chart.json"))
+CHART_FILE = MASTER_FILE if os.path.isfile(MASTER_FILE) else COPY_FILE
+
+
+def sync_copy(master=MASTER_FILE, copy=COPY_FILE):
+    """Copy the master chart into org/org_chart.json after the Org Chart system's own checks pass.
+    Returns True if the copy changed, False if it was already current, None if the master isn't here."""
+    if not os.path.isfile(master):
+        return None
+    with open(master, encoding="utf-8") as f:
+        text = f.read()
+    data = json.loads(text)
+    lib = os.path.join(os.path.dirname(os.path.dirname(master)), "server")
+    if os.path.isfile(os.path.join(lib, "omi_org.py")):   # validate with the master's own rules
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("omi_org", os.path.join(lib, "omi_org.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        errors = mod.validate(data)
+        if errors:
+            raise ValueError("The master org chart has problems; fix them in the OMI Org Chart system first:\n  "
+                             + "\n  ".join(errors))
+    old = open(copy, encoding="utf-8").read() if os.path.isfile(copy) else None
+    if old == text:
+        return False
+    with open(copy, "w", encoding="utf-8") as f:
+        f.write(text)
+    return True
 SLOTS = {"in_charge": "IN_CHARGE", "second": "SECOND", "successor": "SUCCESSOR"}
 
 
@@ -231,10 +264,18 @@ if __name__ == "__main__":   # re-import the chart into an existing database
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default=os.path.join(ROOT, "data", "omi.db"))
     ap.add_argument("--file", default=CHART_FILE)
+    ap.add_argument("--sync", action="store_true", help="refresh org/org_chart.json from the master first")
     a = ap.parse_args()
+    if a.sync:
+        r = sync_copy()
+        print({None: "master not found at " + MASTER_FILE + "; using the copy",
+               False: "copy already matches the master", True: "copy refreshed from the master"}[r])
     c = db.connect(a.db)
     db.init_schema(c)
     hq = one(c, "SELECT id FROM outlets WHERE is_hq = 1 ORDER BY id LIMIT 1")
-    keys = import_chart(c, load_file(a.file), hq["id"])
+    if not hq:
+        raise SystemExit("No HQ outlet in " + a.db + ": start the app once to create the database, then re-import.")
+    outlets = {r["code"]: r["id"] for r in rows(c, "SELECT id, code FROM outlets")}
+    keys = import_chart(c, load_file(a.file), hq["id"], outlets)
     c.commit()
     print("imported", len(keys), "people")

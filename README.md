@@ -95,9 +95,12 @@ so a browser never mixes an old and a new build.
 ## Org Chart module (standalone)
 `server/orgchart.py` owns organisation structure; every other module reads it through its helpers
 (`downline`, `direct_reports`, `chain`, `unit_and_below`, `responsibilities`, `chart`).
-- **Master data:** `org/org_chart.json`, transcribed from *OMI Group Org Chart 020226.pdf* (chart dated 15 Oct 2025).
-  It holds 22 people, 9 departments, 9 sub-departments and 62 functions, each with In-Charge / 2nd In-Charge / Successor.
-  Edit the file, then re-import with `python3 server/orgchart.py --db data/omi.db`.
+- **Master data:** the separate **OMI Org Chart** system (`Desktop/Claude Folder/OMI Org Chart`, `data/org_chart.json`),
+  which every OMI ERP module reads; transcribed from *OMI Group Org Chart 020226.pdf* (chart dated 15 Oct 2025).
+  It holds 20 people, 9 departments, 8 sub-departments, 5 outlets and 62 functions, each with In-Charge / 2nd In-Charge / Successor.
+  Change the chart there, then re-import here with `python3 server/orgchart.py --sync --db data/omi.db`.
+  `org/org_chart.json` is a synced copy for the online site and computers without the master: never edit it by hand.
+  `tools/build_pages.py` refreshes it before every build (set `OMI_ORG_CHART` if the master lives elsewhere).
 - **Screens:** *Org Chart* menu (everyone): Structure, People (reporting line, reports, responsibilities) and Coverage
   (functions with no 2nd In-Charge, unassigned functions, how many functions each person carries).
 - **Used by:** talent scope (Manager = downline, Department Manager = own department **including sub-departments**),

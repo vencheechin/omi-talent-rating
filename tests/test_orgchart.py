@@ -89,5 +89,51 @@ class OrgChart(unittest.TestCase):
         self.assertEqual(settings.update(self.con, None, {"anon.SELF": True}), ["anon.SELF"])
 
 
+class MasterChart(unittest.TestCase):
+    """The chart comes from the separate OMI Org Chart system; org/org_chart.json is only a synced copy."""
+
+    def test_uses_master_when_present(self):
+        if not os.path.isfile(orgchart.MASTER_FILE):
+            self.skipTest("OMI Org Chart system not on this computer")
+        self.assertEqual(orgchart.CHART_FILE, orgchart.MASTER_FILE)
+        with open(orgchart.MASTER_FILE, encoding="utf-8") as m, open(orgchart.COPY_FILE, encoding="utf-8") as c:
+            self.assertEqual(m.read(), c.read(), "copy is stale: run python3 server/orgchart.py --sync")
+
+    def test_outlets_match_chart(self):
+        chart = {o["code"]: o["name"] for o in orgchart.load_file().get("outlets", [])}
+        if chart:
+            self.assertEqual(chart, {code: nm for code, nm, _cc, _hq in seed.OUTLETS})
+
+    def test_sync_reports_and_validates(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            copy = os.path.join(d, "copy.json")
+            self.assertIsNone(orgchart.sync_copy(os.path.join(d, "missing.json"), copy))
+            if os.path.isfile(orgchart.MASTER_FILE):
+                self.assertTrue(orgchart.sync_copy(copy=copy))
+                self.assertFalse(orgchart.sync_copy(copy=copy))
+                os.makedirs(os.path.join(d, "data")); os.symlink(
+                    os.path.join(os.path.dirname(os.path.dirname(orgchart.MASTER_FILE)), "server"), os.path.join(d, "server"))
+                bad = json.load(open(orgchart.MASTER_FILE, encoding="utf-8"))
+                bad["people"][1]["reports_to"] = "NOBODY"
+                master = os.path.join(d, "data", "org_chart.json")
+                json.dump(bad, open(master, "w", encoding="utf-8"))
+                with self.assertRaises(ValueError):
+                    orgchart.sync_copy(master, copy)
+
+    def test_reimport_keeps_outlets(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.db")
+            c = db.connect(path); db.init_schema(c); seed.run(c, demo_staff=False); c.commit(); c.close()
+            subprocess.run([sys.executable, os.path.join(ROOT, "server", "orgchart.py"), "--db", path],
+                           check=True, capture_output=True)
+            c = db.connect(path)
+            row = db.one(c, "SELECT o.code FROM employees e JOIN outlets o ON o.id = e.outlet_id WHERE e.full_name = 'Albus'")
+            c.close()
+            self.assertEqual(row["code"], "AU03")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,14 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs")
 
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import orgchart  # noqa: E402
+
+# Ship the latest master org chart (from the OMI Org Chart system) with the site.
+print({None: "Org chart: master not found, shipping the existing copy",
+       False: "Org chart: copy matches the master",
+       True: "Org chart: copy refreshed from the master"}[orgchart.sync_copy()])
+
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, "web"), OUT)
 

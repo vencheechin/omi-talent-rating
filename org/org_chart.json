@@ -1,5 +1,5 @@
 {
-  "_about": "OMI Group organisational chart. Source: 'OMI Group Org Chart 020226.pdf' (chart dated 15 Oct 2025). This file is the master copy: edit it and re-import (python3 server/orgchart.py --db data/omi.db) to update every module. Labels for unit and function codes are in i18n/*.json (department.<CODE>, orgfn.<CODE>). reports_to lines marked derived=true were not drawn on the chart: they were worked out from who is in charge of what and need HQ confirmation.",
+  "_about": "OMI Group organisational chart: the master data of the OMI Org Chart system, which every OMI ERP module reads. Source: 'OMI Group Org Chart 020226.pdf' (chart dated 15 Oct 2025). Edit this file, then run python3 tools/build.py (it checks the chart and rebuilds). Names for unit / function / position codes are in data/labels.json (English + Simplified Chinese). Person keys never change and are never reused: other modules store them. reports_to lines marked derived=true were worked out from who is in charge of what and need HQ confirmation. People without an 'outlet' work at HQ.",
   "as_of": "2025-10-15",
   "source": "OMI Group Org Chart 020226.pdf",
   "people": [
@@ -724,5 +724,33 @@
     }
   ],
   "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray. 2026-12-17 (later): Albus is Area Manager in charge of OMI Chadstone, reporting to Ray (HQ confirmed).",
-  "_permissions": "level = V3.0 permission level for a NEW user (later changes are made in the Admin Portal and are not overwritten by re-import). Default EMPLOYEE. grant = extra capabilities. Admins: Ven (CEO + manage permissions), Teo (Super Admin), Ray (COO)."
+  "_permissions": "Used by the OMI Talent Rating System only: level = its permission level for a NEW user, grant = extra capabilities. Other modules can ignore level, grant and role.",
+  "outlets": [
+    {
+      "code": "HQ",
+      "name": "OMI HQ",
+      "country": "AU",
+      "hq": true
+    },
+    {
+      "code": "AU01",
+      "name": "OMI 380",
+      "country": "AU"
+    },
+    {
+      "code": "AU02",
+      "name": "OMI Chatswood",
+      "country": "AU"
+    },
+    {
+      "code": "AU03",
+      "name": "OMI Chadstone",
+      "country": "AU"
+    },
+    {
+      "code": "AU04",
+      "name": "OMI Canberra",
+      "country": "AU"
+    }
+  ]
 }

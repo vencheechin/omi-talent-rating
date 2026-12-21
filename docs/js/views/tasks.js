@@ -1,10 +1,10 @@
 // Employee Portal 4.2 / 4.3: my assessments (assignments only) and the step-by-step assessment.
 // Steps: information → 1.0 → 2.0 (when the role has one) → 3.0 (Self only) → review & submit.
 // Drafts are saved on the server. No score or Nine-Box is shown while answering.
-import { t, has } from "../i18n.js?v=ae94c159d58f";
-import { get, put, post, onSessionChange } from "../api.js?v=ae94c159d58f";
-import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=ae94c159d58f";
-import { taskCard } from "./my.js?v=ae94c159d58f";
+import { t, has } from "../i18n.js?v=608d169e0fcf";
+import { get, put, post, onSessionChange } from "../api.js?v=608d169e0fcf";
+import { esc, options, toast, errMsg, posLabel, compPicker, wireCompPicker } from "../ui.js?v=608d169e0fcf";
+import { taskCard } from "./my.js?v=608d169e0fcf";
 
 let st = null;     // { task, step, answers, evidence, growth, ... }
 onSessionChange(() => { st = null; });
