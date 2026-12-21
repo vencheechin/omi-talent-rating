@@ -1,7 +1,7 @@
 // Org Chart module UI: structure, people and responsibility coverage. Visible to everyone signed in.
-import { t } from "../i18n.js?v=02c589f05d4f";
-import { get, onSessionChange } from "../api.js?v=02c589f05d4f";
-import { esc, posLabel } from "../ui.js?v=02c589f05d4f";
+import { t } from "../i18n.js?v=53dfd75a7d1b";
+import { get, onSessionChange } from "../api.js?v=53dfd75a7d1b";
+import { esc, posLabel } from "../ui.js?v=53dfd75a7d1b";
 
 const TABS = ["structure", "people", "coverage"];
 const SLOTS = ["IN_CHARGE", "SECOND", "SUCCESSOR"];

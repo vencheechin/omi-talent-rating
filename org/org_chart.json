@@ -56,7 +56,7 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "MANUFACTURING",
-      "reports_to": "RAY",
+      "reports_to": "VEN",
       "level": "DIC"
     },
     {
@@ -76,7 +76,7 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "PAYROLL_ADMIN",
-      "reports_to": "RAY",
+      "reports_to": "VEN",
       "level": "DIC"
     },
     {
@@ -86,7 +86,7 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "IT",
-      "reports_to": "RAY",
+      "reports_to": "VEN",
       "level": "SUPER_ADMIN"
     },
     {
@@ -255,32 +255,11 @@
       "tone": "terracotta"
     },
     {
-      "code": "COO",
-      "kind": "DEPARTMENT",
-      "parent": "OMI_GROUP",
-      "head": "RAY",
-      "tone": "navy"
-    },
-    {
-      "code": "RETAIL_OPS",
-      "kind": "SUB_DEPARTMENT",
-      "parent": "COO",
-      "head": "RAY",
-      "tone": "steel"
-    },
-    {
       "code": "PRODUCT_DEVELOPMENT",
       "kind": "DEPARTMENT",
       "parent": "OMI_GROUP",
       "head": "BILLY",
       "tone": "olive"
-    },
-    {
-      "code": "MANUFACTURING",
-      "kind": "DEPARTMENT",
-      "parent": "OMI_GROUP",
-      "head": "COLIN",
-      "tone": "charcoal"
     },
     {
       "code": "LEGAL_COMPLIANCE",
@@ -339,6 +318,27 @@
       "tone": "slate"
     },
     {
+      "code": "COO",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "RAY",
+      "tone": "navy"
+    },
+    {
+      "code": "RETAIL_OPS",
+      "kind": "SUB_DEPARTMENT",
+      "parent": "COO",
+      "head": "RAY",
+      "tone": "steel"
+    },
+    {
+      "code": "MANUFACTURING",
+      "kind": "DEPARTMENT",
+      "parent": "OMI_GROUP",
+      "head": "COLIN",
+      "tone": "charcoal"
+    },
+    {
       "code": "FINANCE_ACCOUNTS",
       "kind": "DEPARTMENT",
       "parent": "OMI_GROUP",
@@ -360,7 +360,7 @@
       "tone": "steel"
     }
   ],
-  "_leaders": "OMI Leadership Structure 2027 (CEO-approved 21 Dec 2026). The viewer draws one column per leader; each department sits under the leader its head reports to (Org.leader_of). remit = codes of the slide's responsibilities, named in labels.json as remit.<CODE>; motto, key question and focus are leader.<code>.* labels.",
+  "_leaders": "OMI Leadership Structure 2027 (CEO-approved 21 Dec 2026). Every department reports to the CEO; the viewer draws the CEO on top and the COO as a side branch to the right of the CEO's line, above the departments. remit = codes of the slide's responsibilities, named in labels.json as remit.<CODE>; motto, key question and focus are leader.<code>.* labels.",
   "leadership": {
     "effective": "2027-01-01",
     "leaders": [
@@ -778,7 +778,7 @@
       "code": "WEBSITE"
     }
   ],
-  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray. 2026-12-17 (later): Albus is Area Manager in charge of OMI Chadstone, reporting to Ray (HQ confirmed). 2026-12-21: checked against the 16 July 2026 chart (Ven): added Scott (Strategy, in charge of Data) and Caroline Lim (head of Legal & Compliance); both report to Ven, not drawn on the chart, to be confirmed. That chart still shows Ivy and Luan; they stay removed per the 17 Dec instruction. 2026-12-21 (later): OMI Leadership Structure 2027 adopted (Ven approved the council proposal, runs/2026-12-21_leadership-2027): the COO becomes the second tier; Colin (Manufacturing), Demi (Payroll & Admin) and Teo (IT) now report to Ray instead of Ven; the COO's unit (code COO, unchanged) is named Operations / 运营管理; Branding & Marketing, Product Development, Finance & Accounts and Legal & Compliance stay with Ven. Hee (Manufacturing) still reports to Billy. Effective 1 Jan 2027.",
+  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray. 2026-12-17 (later): Albus is Area Manager in charge of OMI Chadstone, reporting to Ray (HQ confirmed). 2026-12-21: checked against the 16 July 2026 chart (Ven): added Scott (Strategy, in charge of Data) and Caroline Lim (head of Legal & Compliance); both report to Ven, not drawn on the chart, to be confirmed. That chart still shows Ivy and Luan; they stay removed per the 17 Dec instruction. 2026-12-21 (later): OMI Leadership Structure 2027 adopted (Ven approved the council proposal, runs/2026-12-21_leadership-2027): the COO becomes the second tier; Colin (Manufacturing), Demi (Payroll & Admin) and Teo (IT) now report to Ray instead of Ven; the COO's unit (code COO, unchanged) is named Operations / 运营管理; Branding & Marketing, Product Development, Finance & Accounts and Legal & Compliance stay with Ven. Hee (Manufacturing) still reports to Billy. Effective 1 Jan 2027. 2026-12-21 (Ven, later): changed again: everyone reports to Ven, so Colin, Demi and Teo report to Ven again; Ray is drawn as a side branch to the right of Ven's line.",
   "_permissions": "Used by the OMI Talent Rating System only: level = its permission level for a NEW user, grant = extra capabilities. Other modules can ignore level, grant and role.",
   "outlets": [
     {
@@ -809,5 +809,5 @@
     }
   ],
   "updated": "2026-12-21",
-  "_updated_hash": "b7b6ef5906ff"
+  "_updated_hash": "86cfe57efb86"
 }

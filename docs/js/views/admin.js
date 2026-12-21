@@ -1,10 +1,10 @@
 // Admin Portal (V3.0 section 3). Each page calls /api/admin/*, where the server checks the capability
 // and the caller's scope again; these pages never decide access on their own.
-import { t } from "../i18n.js?v=02c589f05d4f";
-import { get, post, put, del, onSessionChange } from "../api.js?v=02c589f05d4f";
-import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, compLabel, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js?v=02c589f05d4f";
-import { progressChip } from "./my.js?v=02c589f05d4f";
-import { evidenceLine } from "./assessments.js?v=02c589f05d4f";
+import { t } from "../i18n.js?v=53dfd75a7d1b";
+import { get, post, put, del, onSessionChange } from "../api.js?v=53dfd75a7d1b";
+import { esc, fmt, boxChip, options, toast, errMsg, posLabel, levelChip, levelOf, bandChip, compLabel, BOX_ORDER, nineBoxGrid, cycleLabel } from "../ui.js?v=53dfd75a7d1b";
+import { progressChip } from "./my.js?v=53dfd75a7d1b";
+import { evidenceLine } from "./assessments.js?v=53dfd75a7d1b";
 
 const F = {};                       // shared filters: cycle_id, outlet_id, department_id, country_code, position_code, reviewer_type
 let empQuery = { q: "", status: "ACTIVE" };
