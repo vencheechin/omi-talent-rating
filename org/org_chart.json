@@ -1,7 +1,7 @@
 {
-  "_about": "OMI Group organisational chart: the master data of the OMI Org Chart system, which every OMI ERP module reads. Source: 'OMI Group Org Chart 020226.pdf' (chart dated 15 Oct 2025). Edit this file, then run python3 tools/build.py (it checks the chart and rebuilds). Names for unit / function / position codes are in data/labels.json (English + Simplified Chinese). Person keys never change and are never reused: other modules store them. reports_to lines marked derived=true were worked out from who is in charge of what and need HQ confirmation. People without an 'outlet' work at HQ.",
-  "as_of": "2025-10-15",
-  "source": "OMI Group Org Chart 020226.pdf",
+  "_about": "OMI Group organisational chart: the master data of the OMI Org Chart system, which every OMI ERP module reads. Source: 'OMI Group Org Chart 020226.pdf' (chart dated 15 Oct 2025), checked against the 16 July 2026 Excel chart. Edit this file, then run python3 tools/build.py (it checks the chart and rebuilds). Names for unit / function / position codes are in data/labels.json (English + Simplified Chinese). Person keys never change and are never reused: other modules store them. reports_to lines marked derived=true were worked out from who is in charge of what and need HQ confirmation. People without an 'outlet' work at HQ.",
+  "as_of": "2026-07-16",
+  "source": "OMI Group Org Chart, 16 July 2026 (Excel)",
   "people": [
     {
       "key": "VEN",
@@ -56,7 +56,7 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "MANUFACTURING",
-      "reports_to": "VEN",
+      "reports_to": "RAY",
       "level": "DIC"
     },
     {
@@ -76,7 +76,7 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "PAYROLL_ADMIN",
-      "reports_to": "VEN",
+      "reports_to": "RAY",
       "level": "DIC"
     },
     {
@@ -86,7 +86,7 @@
       "position": "HQ_MANAGER",
       "role": "DEPT_MANAGER",
       "unit": "IT",
-      "reports_to": "VEN",
+      "reports_to": "RAY",
       "level": "SUPER_ADMIN"
     },
     {
@@ -210,6 +210,27 @@
       "reports_to": "RAY",
       "level": "AREA_MANAGER",
       "derived": true
+    },
+    {
+      "key": "SCOTT",
+      "no": "OMI024",
+      "name": "Scott",
+      "position": "HQ_STAFF",
+      "role": "EMPLOYEE",
+      "unit": "STRATEGY",
+      "reports_to": "VEN",
+      "derived": true
+    },
+    {
+      "key": "CAROLINE",
+      "no": "OMI025",
+      "name": "Caroline Lim",
+      "position": "HQ_MANAGER",
+      "role": "DEPT_MANAGER",
+      "unit": "LEGAL_COMPLIANCE",
+      "reports_to": "VEN",
+      "level": "DIC",
+      "derived": true
     }
   ],
   "units": [
@@ -265,7 +286,7 @@
       "code": "LEGAL_COMPLIANCE",
       "kind": "DEPARTMENT",
       "parent": "OMI_GROUP",
-      "head": null,
+      "head": "CAROLINE",
       "tone": "slate"
     },
     {
@@ -339,6 +360,37 @@
       "tone": "steel"
     }
   ],
+  "_leaders": "OMI Leadership Structure 2027 (CEO-approved 21 Dec 2026). The viewer draws one column per leader; each department sits under the leader its head reports to (Org.leader_of). remit = codes of the slide's responsibilities, named in labels.json as remit.<CODE>; motto, key question and focus are leader.<code>.* labels.",
+  "leadership": {
+    "effective": "2027-01-01",
+    "leaders": [
+      {
+        "key": "VEN",
+        "code": "CEO",
+        "remit": [
+          "STRATEGY",
+          "CORPORATE_CULTURE",
+          "RESOURCE_ALLOCATION",
+          "KPI_PL_TARGETS",
+          "COMPANY_STRUCTURE",
+          "GROWTH",
+          "PRODUCT_DEV_DIRECTION"
+        ]
+      },
+      {
+        "key": "RAY",
+        "code": "COO",
+        "remit": [
+          "OPERATIONS",
+          "SYSTEM",
+          "CULTURE_EXECUTION",
+          "CROSS_DEPT_WORKFLOW",
+          "TALENT_MANAGEMENT",
+          "KPI_PL_EXECUTION"
+        ]
+      }
+    ]
+  },
   "_slots": "in_charge / second / successor: person keys, or {\"position\": \"MOD\"} where the chart names a role (Mod = Manager on Duty, confirmed by HQ) instead of a person.",
   "functions": [
     {
@@ -359,7 +411,10 @@
     },
     {
       "unit": "STRATEGY",
-      "code": "DATA"
+      "code": "DATA",
+      "in_charge": [
+        "SCOTT"
+      ]
     },
     {
       "unit": "BRANDING_MARKETING",
@@ -723,7 +778,7 @@
       "code": "WEBSITE"
     }
   ],
-  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray. 2026-12-17 (later): Albus is Area Manager in charge of OMI Chadstone, reporting to Ray (HQ confirmed).",
+  "_changes": "2026-12-17: Louise Tan, Luan and Ivy removed (HQ instruction); their reports moved to their own manager, their in-charge posts left vacant. Albus added: Supervisor, OMI 380, Retail Ops, reports to Ray. 2026-12-17 (later): Albus is Area Manager in charge of OMI Chadstone, reporting to Ray (HQ confirmed). 2026-12-21: checked against the 16 July 2026 chart (Ven): added Scott (Strategy, in charge of Data) and Caroline Lim (head of Legal & Compliance); both report to Ven, not drawn on the chart, to be confirmed. That chart still shows Ivy and Luan; they stay removed per the 17 Dec instruction. 2026-12-21 (later): OMI Leadership Structure 2027 adopted (Ven approved the council proposal, runs/2026-12-21_leadership-2027): the COO becomes the second tier; Colin (Manufacturing), Demi (Payroll & Admin) and Teo (IT) now report to Ray instead of Ven; the COO's unit (code COO, unchanged) is named Operations / 运营管理; Branding & Marketing, Product Development, Finance & Accounts and Legal & Compliance stay with Ven. Hee (Manufacturing) still reports to Billy. Effective 1 Jan 2027.",
   "_permissions": "Used by the OMI Talent Rating System only: level = its permission level for a NEW user, grant = extra capabilities. Other modules can ignore level, grant and role.",
   "outlets": [
     {
@@ -752,5 +807,7 @@
       "name": "OMI Canberra",
       "country": "AU"
     }
-  ]
+  ],
+  "updated": "2026-12-21",
+  "_updated_hash": "b7b6ef5906ff"
 }
